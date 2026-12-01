@@ -106,6 +106,6 @@ build-wasm64 = "rm -rf output/emscripten-wasm64 && rattler-build build --recipe 
 [feature.lite.tasks]
 lite-env = "rm -rf build/micromamba build/lite-env && micromamba create --yes -r build/micromamba -p build/lite-env --platform emscripten-wasm32 -c file://$PIXI_PROJECT_ROOT/output -c https://repo.prefix.dev/emscripten-forge/6x -c conda-forge xeus-python=0.0.0.dev0 numpy ipywidgets"
 # TEMPORARY, see the dependencies of the feature
-lite-xeus = "pip install git+https://github.com/DerThorsten/jupyterlite-xeus-loader@pyjs6"
+lite-xeus = "pip install --force-reinstall --no-deps git+https://github.com/DerThorsten/jupyterlite-xeus-loader@pyjs6"
 lite-build = { cmd = "jupyter lite build --XeusAddon.prefix=build/lite-env --contents notebooks --output-dir build/lite", depends-on = ["lite-env", "lite-xeus"] }
 lite-serve = { cmd = "python -m http.server 8000 --directory build/lite", depends-on = ["lite-build"] }

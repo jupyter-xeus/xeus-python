@@ -15,9 +15,8 @@
 #include "xeus-python/xinterpreter_wasm.hpp"
 
 // pyjs (>= 6) needs no code here: libpyjs brings the module `pyjs_core` and
-// its JavaScript side. Python itself is started from JavaScript
-// (`Module.startPython()`, see wasm_patches/post.js) once the file system
-// holds the python environment, before the kernel is created.
+// its JavaScript side. Python itself is started when the kernel is created
+// (wasm_interpreter), once the loader filled the file system.
 EMSCRIPTEN_BINDINGS(my_module) {
     xeus::export_core();
     using interpreter_type = xpyt::wasm_interpreter;
