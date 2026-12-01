@@ -290,7 +290,12 @@ macro(xpyt_create_target target_name src headers linkage output_name)
 
     target_include_directories(${target_name}
                                PUBLIC
-                               ${PYTHON_INCLUDE_DIRS}
+                               # (build interface only: an absolute path of
+                               # the build machine does not belong into the
+                               # exported targets, and cmake rejects it when
+                               # the python environment is inside the source
+                               # directory, e.g. .pixi/envs)
+                               "$<BUILD_INTERFACE:${PYTHON_INCLUDE_DIRS}>"
                                $<BUILD_INTERFACE:${XEUS_PYTHON_INCLUDE_DIR}>
                                $<INSTALL_INTERFACE:include>)
 
