@@ -5,7 +5,7 @@ platforms = ["linux-64", "osx-arm64", "osx-64", "win-64"]
 
 [dependencies]
 # build
-cmake = "<4"  # TODO: remove pin on CMake
+cmake = ">=3.31,<4"  # TODO: remove upper pin on CMake
 ninja = "*"
 cxx-compiler = "*"
 # host
