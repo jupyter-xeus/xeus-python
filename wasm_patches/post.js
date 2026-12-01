@@ -6,6 +6,10 @@ Module.ERRNO_CODES = ERRNO_CODES;
 // `await Module.init_phase_1(prefix, pythonVersion, verbose)`, then
 // `Module.init_phase_2(...)`. pyjs >= 5 has one synchronous function for
 // that, `Module.startPython()`.
+//
+// TODO: only shims for these loaders. Once they call `Module.startPython()`
+// themselves (upstream: mambajs' `bootstrapPython`, jupyterlite-xeus,
+// xeus-runner), both functions can be removed.
 Module['init_phase_1'] = async function(prefix, python_version, verbose) {
     Module.startPython({env: {PYTHONHOME: prefix}});
 };
