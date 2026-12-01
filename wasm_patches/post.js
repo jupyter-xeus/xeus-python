@@ -1,17 +1,14 @@
-// Emscripten doesn't make UTF8ToString or wasmTable available on Module by default...
-Module.UTF8ToString = UTF8ToString;
-Module.wasmTable = wasmTable;
 // Emscripten has a bug where it accidentally exposes an empty object as Module.ERRNO_CODES
 Module.ERRNO_CODES = ERRNO_CODES;
 
-Module['async_init'] = async function(
-    kernel_root_url,
-    pkg_root_url,
-    verbose
-) {
-    return Module['bootstrap_from_empack_packed_environment'](
-        `${kernel_root_url}/empack_env_meta.json`, /* packages_json_url */
-        pkg_root_url,                              /* package_tarballs_root_url */
-        verbose                                    /* verbose */
-    );
+// How the loaders of the kernel (jupyterlite-xeus, xeus-runner; both via
+// mambajs) start python once they filled the file system:
+// `await Module.init_phase_1(prefix, pythonVersion, verbose)`, then
+// `Module.init_phase_2(...)`. pyjs >= 5 has one synchronous function for
+// that, `Module.startPython()`.
+Module['init_phase_1'] = async function(prefix, python_version, verbose) {
+    Module.startPython({env: {PYTHONHOME: prefix}});
+};
+
+Module['init_phase_2'] = function(prefix, python_version, verbose) {
 };

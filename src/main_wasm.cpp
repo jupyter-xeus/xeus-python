@@ -10,20 +10,15 @@
 #include <memory>
 
 #include <emscripten/bind.h>
-#include <pybind11/embed.h>
-
-#include <pyjs/export_pyjs_module.hpp>
-#include <pyjs/export_js_module.hpp>
 
 #include "xeus/xembind.hpp"
 #include "xeus-python/xinterpreter_wasm.hpp"
 
-PYBIND11_EMBEDDED_MODULE(pyjs_core, m) {
-    pyjs::export_pyjs_module(m);
-}
-
+// pyjs (>= 6) needs no code here: libpyjs brings the module `pyjs_core` and
+// its JavaScript side. Python itself is started from JavaScript
+// (`Module.startPython()`, see wasm_patches/post.js) once the file system
+// holds the python environment, before the kernel is created.
 EMSCRIPTEN_BINDINGS(my_module) {
-    pyjs::export_js_module();
     xeus::export_core();
     using interpreter_type = xpyt::wasm_interpreter;
     xeus::export_kernel<interpreter_type>("xkernel");
