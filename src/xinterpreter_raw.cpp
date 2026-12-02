@@ -171,35 +171,39 @@ namespace xpyt
             register_filename_mapping(filename, execution_count);
 
 
-            // If the last statement is an expression, we compile it separately
-            // in an interactive mode (This will trigger the display hook)
-            py::object last_stmt = expressions[py::len(expressions) - 1];
-            if (py::isinstance(last_stmt, ast.attr("Expr")) && !config.silent)
+            // If the AST is empty (e.g. empty cell or comments only), there is nothing to execute.
+            if (py::len(expressions) != 0)
             {
-                code_ast.attr("body").attr("pop")();
-
-                py::list interactive_nodes;
-                interactive_nodes.append(last_stmt);
-
-                py::object interactive_ast = ast.attr("Interactive")(interactive_nodes);
-
-                py::object compiled_code = builtins.attr("compile")(code_ast, filename, "exec");
-
-                py::object compiled_interactive_code = builtins.attr("compile")(interactive_ast, filename, "single");
-
-                if (m_displayhook.ptr() != nullptr)
+                // If the last statement is an expression, we compile it separately
+                // in an interactive mode (This will trigger the display hook)
+                py::object last_stmt = expressions[py::len(expressions) - 1];
+                if (py::isinstance(last_stmt, ast.attr("Expr")) && !config.silent)
                 {
-                    m_displayhook.attr("set_execution_count")(execution_count);
-                }
+                    code_ast.attr("body").attr("pop")();
 
-                exec(compiled_code, m_global_dict);
-                exec(compiled_interactive_code, m_global_dict   );
-            }
-            else
-            {
-                splinter_cell guard;
-                py::object compiled_code = builtins.attr("compile")(code_ast, filename, "exec");
-                exec(compiled_code, m_global_dict);
+                    py::list interactive_nodes;
+                    interactive_nodes.append(last_stmt);
+
+                    py::object interactive_ast = ast.attr("Interactive")(interactive_nodes);
+
+                    py::object compiled_code = builtins.attr("compile")(code_ast, filename, "exec");
+
+                    py::object compiled_interactive_code = builtins.attr("compile")(interactive_ast, filename, "single");
+
+                    if (m_displayhook.ptr() != nullptr)
+                    {
+                        m_displayhook.attr("set_execution_count")(execution_count);
+                    }
+
+                    exec(compiled_code, m_global_dict);
+                    exec(compiled_interactive_code, m_global_dict);
+                }
+                else
+                {
+                    splinter_cell guard;
+                    py::object compiled_code = builtins.attr("compile")(code_ast, filename, "exec");
+                    exec(compiled_code, m_global_dict);
+                }
             }
 
         }
