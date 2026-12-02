@@ -1,0 +1,4 @@
+cxx_compiler:
+- emscripten
+python:
+- 3.14.* *_cp314

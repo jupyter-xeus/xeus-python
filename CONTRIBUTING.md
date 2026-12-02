@@ -12,42 +12,36 @@ The Xeus team organizes public video meetings. The schedule for future meetings 
 
 ## Setting up a development environment
 
-First, you need to fork the project. Then setup your environment:
+First, you need to fork the project and clone it:
 
 ```bash
-# create a new conda environment
-conda create -f environment-dev.yml
-conda activate xeus-python
-
-# download xeus-python from your GitHub fork
 git clone https://github.com/<your-github-username>/xeus-python.git
 ```
 
-You may also want to install a C++ compiler, and cmake from conda if they are not available on your system.
+The development environment (compiler, cmake, dependencies) is managed by [pixi](https://pixi.sh), the tasks are defined in `pixi.toml`.
 
 ## Building and installing xeus-python
 
 ```bash
-# Create a directory for building
-mkdir build && cd build
-# Generate the makefile with cmake
-cmake -D CMAKE_BUILD_TYPE=Release -D CMAKE_PREFIX_PATH=$CONDA_PREFIX -D CMAKE_INSTALL_PREFIX=$CONDA_PREFIX -DXPYT_DOWNLOAD_GTEST=ON -DPYTHON_EXECUTABLE=`which python` -DCMAKE_INSTALL_LIBDIR=lib ..
-# Build and install
-make install -j2
+# configure, build and install into the pixi environment
+pixi run install          # or `pixi run install static`
 ```
 
 ## Running the tests
 
-To run the C++ test suite, from the build directory, type
-
 ```bash
-./test/test_xeus-python
+pixi run test-cpp         # the C++ test suite (debugger)
+pixi run test-python      # the kernel tests
+pixi run test             # both
 ```
 
-To run Python tests, from the build directory, type
+## The WebAssembly kernel
+
+The kernel for [JupyterLite](https://github.com/jupyterlite/xeus) is built as a conda package (`recipe/`) against [emscripten-forge](https://repo.prefix.dev/emscripten-forge/6x) and tested with [xeus-tester](https://github.com/emscripten-forge/recipes/tree/emscripten-6x/recipes/recipes_native/xeus-tester) in node and in a headless browser:
+
 ```bash
-cd ../test
-pytest . -vvv
+pixi run -e wasm build-wasm32    # or build-wasm64
+pixi run -e lite lite-serve      # a JupyterLite site with that wasm32 kernel
 ```
 
 ## Debugging the debugger

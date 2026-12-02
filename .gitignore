@@ -56,4 +56,8 @@ build/
 # JS artifacts
 node_modules/
 
-post.js.in
+# pixi / rattler-build / jupyterlite
+.pixi/
+pixi.lock
+output/
+.jupyterlite.doit.db

@@ -49,18 +49,7 @@ option(XPYT_SANITIZE_ADDRESS "Enable address sanitizer" OFF)
 # Test options
 option(XPYT_BUILD_TESTS "xeus-python test suite" OFF)
 
-function(cat IN_FILE OUT_FILE)
-  file(READ ${IN_FILE} CONTENTS)
-  file(APPEND ${OUT_FILE} "\n${CONTENTS}")
-endfunction()
-
-
 if(EMSCRIPTEN)
-    # Prepare a temporary file to "post.js.in" to
-    # merge xeus custom post js and the pyjs post js
-    file(WRITE post.js.in "")
-    cat(wasm_patches/post.js  post.js.in)
-
     add_compile_definitions(XPYT_EMSCRIPTEN_WASM_BUILD)
     set_property(GLOBAL PROPERTY TARGET_SUPPORTS_SHARED_LIBS TRUE)
 
@@ -79,7 +68,7 @@ set(xeus_zmq_REQUIRED_VERSION 4.0.0)
 set(xeus-lite_REQUIRED_VERSION 5.0.0)
 set(pybind11_REQUIRED_VERSION 2.6.1)
 set(pybind11_json_REQUIRED_VERSION 0.2.8)
-set(pyjs_REQUIRED_VERSION 2.0.0)
+set(pyjs_REQUIRED_VERSION 6.0.0)
 
 find_package(Python COMPONENTS Interpreter REQUIRED)
 
@@ -100,9 +89,6 @@ if(EMSCRIPTEN)
     if (NOT TARGET pyjs)
         find_package(pyjs ${pyjs_REQUIRED_VERSION} REQUIRED)
     endif ()
-    configure_file(${pyjs_PRE_JS_PATH} ${CMAKE_CURRENT_BINARY_DIR}/pre.js COPYONLY)
-    cat(${pyjs_POST_JS_PATH}  post.js.in)
-    configure_file( post.js.in  ${CMAKE_CURRENT_BINARY_DIR}/post.js COPYONLY)
 else ()
     if (NOT TARGET xeus-zmq AND NOT TARGET xeus-zmq-static)
         find_package(xeus-zmq ${xeus-zmq_REQUIRED_VERSION} REQUIRED)
@@ -304,7 +290,12 @@ macro(xpyt_create_target target_name src headers linkage output_name)
 
     target_include_directories(${target_name}
                                PUBLIC
-                               ${PYTHON_INCLUDE_DIRS}
+                               # (build interface only: an absolute path of
+                               # the build machine does not belong into the
+                               # exported targets, and cmake rejects it when
+                               # the python environment is inside the source
+                               # directory, e.g. .pixi/envs)
+                               "$<BUILD_INTERFACE:${PYTHON_INCLUDE_DIRS}>"
                                $<BUILD_INTERFACE:${XEUS_PYTHON_INCLUDE_DIR}>
                                $<INSTALL_INTERFACE:include>)
 
@@ -407,8 +398,8 @@ if (EMSCRIPTEN)
     xeus_wasm_link_options(xpython "web,worker")
     target_link_options(xpython
         PUBLIC "SHELL: -s LZ4=1"
-        PUBLIC "SHELL: --post-js  ${CMAKE_CURRENT_BINARY_DIR}/post.js"
-        PUBLIC "SHELL: --pre-js pre.js"
+        # (the JavaScript of pyjs is part of libpyjs: no pre / post js of it)
+        PUBLIC "SHELL: --post-js ${CMAKE_CURRENT_SOURCE_DIR}/wasm_patches/post.js"
         PUBLIC "SHELL: -s MAIN_MODULE=1"
         PUBLIC "-s DEFAULT_LIBRARY_FUNCS_TO_INCLUDE=\"['\$Browser', '\$ERRNO_CODES']\" "
     )
