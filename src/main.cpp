@@ -208,9 +208,9 @@ int main(int argc, char* argv[])
             " the " + connection_filename + " file."
             << std::endl;
             
-        std::cout << "Starting kernel..." << std::endl;
+        std::clog << "Starting kernel..." << std::endl;
         kernel.start();
-        std::cout << "Kernel stopped." << std::endl;
+        std::clog << "Kernel stopped." << std::endl;
     }
     else
     {
