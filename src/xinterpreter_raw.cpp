@@ -102,9 +102,15 @@ namespace xpyt
         // Monkey patching "from IPython import get_ipython"
         sys.attr("modules")["IPython.core.getipython"] = kernel_module;
 
+        py::module traceback_module = get_traceback_module();
+
         // Add get_ipython to global namespace
         m_global_dict["get_ipython"] = kernel_module.attr("get_ipython");
-        kernel_module.attr("get_ipython")();
+        py::object ipython = kernel_module.attr("get_ipython")();
+        ipython.attr("user_ns") = m_global_dict;
+        ipython.attr("compile").attr("filename_mapper") = traceback_module.attr("register_filename_mapping");
+        ipython.attr("compile").attr("get_filename") = traceback_module.attr("get_filename");
+        ipython.attr("display_formatter").attr("format") = display_module.attr("format");
 
         m_global_dict["_i"] = "";
         m_global_dict["_ii"] = "";
@@ -345,6 +351,34 @@ namespace xpyt
     nl::json raw_interpreter::interrupt_request_impl()
     {
         return xeus::create_interrupt_reply();
+    }
+
+    nl::json raw_interpreter::internal_request_impl(const nl::json& content)
+    {
+        py::gil_scoped_acquire acquire;
+        std::string code = content.value("code", "");
+
+        try
+        {
+            exec(py::str(code), m_global_dict);
+            return xeus::create_successful_reply();
+        }
+        catch (py::error_already_set& e)
+        {
+            xerror error = extract_already_set_error(e);
+            publish_execution_error(error.m_ename, error.m_evalue, error.m_traceback);
+            error.m_traceback.resize(1);
+            error.m_traceback[0] = code;
+            return xeus::create_error_reply(error.m_ename, error.m_evalue, error.m_traceback);
+        }
+        catch (std::exception& e)
+        {
+            return xeus::create_error_reply("Exception", e.what(), std::vector<std::string>());
+        }
+        catch (...)
+        {
+            return xeus::create_error_reply("UnknownError", "", std::vector<std::string>());
+        }
     }
 
     void raw_interpreter::set_request_context(xeus::xrequest_context context)

@@ -145,11 +145,11 @@ namespace xpyt
         {
             // The code did not hit a breakpoint, we use the interpreter
             // to get the rich representation of the variable
-            std::string code = "from IPython import get_ipython;";
+            std::string code = "from IPython.core.getipython import get_ipython;";
             code += var_repr_data + ',' + var_repr_metadata + "= get_ipython().display_formatter.format(" + var_name + ")";
             py::gil_scoped_acquire acquire;
             disable_debugpy_tracing_for_current_thread();
-            exec(py::str(code));
+            exec(py::str(code), m_global_dict);
         }
         else
         {

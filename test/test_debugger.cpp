@@ -408,6 +408,7 @@ public:
     bool test_debug_info();
     bool test_inspect_variables();
     bool test_rich_inspect_variables();
+    bool test_raw_rich_inspect_variables();
     bool test_rich_inspect_variables_non_literal();
     bool test_variables();
     bool test_copy_to_globals();
@@ -907,6 +908,68 @@ bool debugger_client::test_rich_inspect_variables_non_literal()
     return success && data_empty_obj && metadata_empty_obj;
 }
 
+bool debugger_client::test_raw_rich_inspect_variables()
+{
+    bool res = false;
+    {
+        m_client.send_on_shell("execute_request", make_execute_request(rich_inspect_class_def));
+        m_client.receive_on_shell();
+
+        std::string code = "james = Person(\"James Smith\", \"Boston\")";
+        m_client.send_on_shell("execute_request", make_execute_request(code));
+        m_client.receive_on_shell();
+
+        m_client.send_on_control("debug_request", make_rich_inspect_variables_request(0, "james"));
+        nl::json rep = m_client.receive_on_control();
+        nl::json data = rep["content"]["body"]["data"];
+        std::string html = data["text/html"].get<std::string>();
+        std::string plain = data["text/plain"].get<std::string>();
+        res = rep["content"]["success"].get<bool>() && html == rich_html && !plain.empty();
+    }
+
+    bool res2 = false;
+    {
+        attach();
+        std::string code = "john = Person(\"John Smith\", \"NYC\")\ni = 4\nj = 2";
+        m_client.send_on_control("debug_request", make_dump_cell_request(4, code));
+        nl::json dump_res = m_client.receive_on_control();
+        std::string path = dump_res["content"]["body"]["sourcePath"].get<std::string>();
+        m_client.send_on_control("debug_request", make_breakpoint_request(4, path, 2));
+        m_client.receive_on_control();
+
+        m_client.send_on_control("debug_request", make_configuration_done_request(5));
+        m_client.receive_on_control();
+
+        m_client.send_on_shell("execute_request", make_execute_request(code));
+        nl::json ev = m_client.wait_for_debug_event("stopped");
+        int seq = ev["content"]["seq"].get<int>();
+
+        m_client.send_on_control("debug_request", make_stacktrace_request(seq, 1));
+        ++seq;
+        nl::json stackframes = m_client.receive_on_control();
+        if (stackframes["content"]["body"]["stackFrames"].empty())
+        {
+            m_client.send_on_control("debug_request", make_stacktrace_request(seq, 1));
+            ++seq;
+            stackframes = m_client.receive_on_control();
+        }
+        int frame_id = stackframes["content"]["body"]["stackFrames"][0]["id"].get<int>();
+        m_client.send_on_control("debug_request", make_rich_inspect_variables_request(seq, "john", frame_id));
+        ++seq;
+        nl::json rep = m_client.receive_on_control();
+
+        m_client.send_on_control("debug_request", make_continue_request(seq, 1));
+        m_client.receive_on_control();
+        m_client.receive_on_shell();
+
+        nl::json data = rep["content"]["body"]["data"];
+        std::string html = data["text/html"].get<std::string>();
+        std::string plain = data["text/plain"].get<std::string>();
+        res2 = rep["content"]["success"].get<bool>() && html == rich_html2 && !plain.empty();
+    }
+    return res && res2;
+}
+
 bool debugger_client::test_variables()
 {
     std::string code = "i=4\nj=i+4\nk=j-3\ni=k+2\n";
@@ -1228,7 +1291,8 @@ struct KernelProcess
         using std::runtime_error::runtime_error;
     };
 
-    KernelProcess()
+    KernelProcess(bool raw_mode = false)
+        : m_impl(std::make_shared<Impl>(raw_mode))
     {
         running.emplace_back(m_impl);
 
@@ -1265,14 +1329,29 @@ struct KernelProcess
     private:
         struct Impl
         {
+            explicit Impl(bool raw_mode)
+                : process{ ctx, xpython_path, make_args(raw_mode), boost::process::process_stdio{{}, {}, err_pipe} }
+            {
+            }
+
+            static std::vector<std::string> make_args(bool raw_mode)
+            {
+                std::vector<std::string> args = { "-f", KERNEL_JSON };
+                if (raw_mode)
+                {
+                    args.emplace_back("--raw");
+                }
+                return args;
+            }
+
             bool _ = [] { dump_connection_file(); return true; }();
             boost::asio::io_context ctx;
             boost::asio::readable_pipe err_pipe{ ctx };
             boost::filesystem::path xpython_path = boost::process::environment::find_executable("xpython");
-            boost::process::process process{ ctx, xpython_path, { "-f" , KERNEL_JSON }, boost::process::process_stdio{{}, {}, err_pipe} };
+            boost::process::process process;
         };
 
-        std::shared_ptr<Impl> m_impl = std::make_shared<Impl>();
+        std::shared_ptr<Impl> m_impl;
 
         struct on_program_exit
         {
@@ -1622,6 +1701,128 @@ TEST_SUITE("debugger")
         auto context_ptr = xeus::make_zmq_context();
         {
             debugger_client deb(*context_ptr, KERNEL_JSON, "debugger_copy_to_globals.log");
+            deb.start();
+            bool res = deb.test_copy_to_globals();
+            deb.disconnect_debugger();
+            deb.shutdown();
+            std::this_thread::sleep_for(2s);
+            CHECK(res);
+            t.notify_done();
+        }
+    }
+}
+
+TEST_SUITE("debugger_raw")
+{
+    TEST_CASE("raw_attach")
+    {
+        KernelProcess xpython_process(true);
+        timer t;
+        auto context_ptr = xeus::make_zmq_context();
+        {
+            debugger_client deb(*context_ptr, KERNEL_JSON, "debugger_raw_attach.log");
+            deb.start();
+            bool res = deb.test_attach();
+            deb.disconnect_debugger();
+            deb.shutdown();
+            std::this_thread::sleep_for(2s);
+            CHECK(res);
+            t.notify_done();
+        }
+    }
+
+    TEST_CASE("raw_set_breakpoints")
+    {
+        KernelProcess xpython_process(true);
+        timer t;
+        auto context_ptr = xeus::make_zmq_context();
+        {
+            debugger_client deb(*context_ptr, KERNEL_JSON, "debugger_raw_set_breakpoints.log");
+            deb.start();
+            bool res = deb.test_set_breakpoints();
+            deb.disconnect_debugger();
+            deb.shutdown();
+            std::this_thread::sleep_for(2s);
+            CHECK(res);
+            t.notify_done();
+        }
+    }
+
+    TEST_CASE("raw_inspect_variables")
+    {
+        KernelProcess xpython_process(true);
+        timer t;
+        auto context_ptr = xeus::make_zmq_context();
+        {
+            debugger_client deb(*context_ptr, KERNEL_JSON, "debugger_raw_inspect_variables.log");
+            deb.start();
+            bool res = deb.test_inspect_variables();
+            deb.disconnect_debugger();
+            deb.shutdown();
+            std::this_thread::sleep_for(2s);
+            CHECK(res);
+            t.notify_done();
+        }
+    }
+
+    TEST_CASE("raw_rich_inspect_variables")
+    {
+        KernelProcess xpython_process(true);
+        timer t;
+        auto context_ptr = xeus::make_zmq_context();
+        {
+            debugger_client deb(*context_ptr, KERNEL_JSON, "debugger_raw_rich_inspect_variables.log");
+            deb.start();
+            bool res = deb.test_raw_rich_inspect_variables();
+            deb.disconnect_debugger();
+            deb.shutdown();
+            std::this_thread::sleep_for(2s);
+            CHECK(res);
+            t.notify_done();
+        }
+    }
+
+    TEST_CASE("raw_rich_inspect_variables_non_literal")
+    {
+        KernelProcess xpython_process(true);
+        timer t;
+        auto context_ptr = xeus::make_zmq_context();
+        {
+            debugger_client deb(*context_ptr, KERNEL_JSON, "debugger_raw_rich_inspect_variables_non_literal.log");
+            deb.start();
+            bool res = deb.test_rich_inspect_variables_non_literal();
+            deb.disconnect_debugger();
+            deb.shutdown();
+            std::this_thread::sleep_for(2s);
+            CHECK(res);
+            t.notify_done();
+        }
+    }
+
+    TEST_CASE("raw_variables")
+    {
+        KernelProcess xpython_process(true);
+        timer t;
+        auto context_ptr = xeus::make_zmq_context();
+        {
+            debugger_client deb(*context_ptr, KERNEL_JSON, "debugger_raw_variables.log");
+            deb.start();
+            bool res = deb.test_variables();
+            deb.disconnect_debugger();
+            deb.shutdown();
+            std::this_thread::sleep_for(2s);
+            CHECK(res);
+            t.notify_done();
+        }
+    }
+
+    TEST_CASE("raw_copy_to_globals")
+    {
+        KernelProcess xpython_process(true);
+        timer t;
+        auto context_ptr = xeus::make_zmq_context();
+        {
+            debugger_client deb(*context_ptr, KERNEL_JSON, "debugger_raw_copy_to_globals.log");
             deb.start();
             bool res = deb.test_copy_to_globals();
             deb.disconnect_debugger();
