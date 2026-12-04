@@ -28,6 +28,33 @@ Both target make use of the two following options:
 
 If ``XPYT_USE_SHARED_XEUS_PYTHON`` is disabled, xpython will be linked statically with xeus-python.
 
+### WebAssembly graphics
+
+- ``XPYT_EMSCRIPTEN_WEBGL``: Enable WebGL 1/2, OpenGL ES 3 entry points, and
+  OffscreenCanvas support in the Emscripten ``xpython`` kernel. **Enabled by default**.
+
+WebAssembly builds expose the Emscripten ``GL`` runtime as ``Module.GL``,
+including its ``offscreenCanvases`` registry. Existing kernel runtime exports
+are preserved. Disable graphics with ``-DXPYT_EMSCRIPTEN_WEBGL=OFF``.
+The option only affects Emscripten builds; it does not bundle SDL or a notebook
+canvas integration.
+
+The browser check boots the kernel and sends an ``execute_request`` that runs
+``test/wasm_webgl.py``. Python uses ``pyjs`` to create a worker OffscreenCanvas,
+render a WebGL2 pixel, and assert its readback. The graphics-disabled check also
+executes Python and verifies the filesystem bridge and absence of ``Module.GL``.
+
+Pack the matching Python environment with
+``jupyter lite build --XeusAddon.prefix=$PREFIX --output-dir dist``. For the
+standalone check, place dynamically linked Wasm libraries, such as ``libxeus.so``,
+alongside the built ``xpython.js``.
+
+Serve this checkout with ``python -m http.server 8000`` and open
+``http://localhost:8000/test/test_wasm_webgl.html``. The defaults assume a kernel
+in ``build-wasm`` and an environment in ``dist/xeus/xeus-python-wasm-host``.
+Use ``?module=../your-build-directory/xpython.js&environment=../dist/xeus/your-environment/``
+for other locations, and append ``&webgl=0`` for a build configured with graphics disabled.
+
 ### Building the Tests
 
 - ``XPYT_BUILD_TESTS``: enables the ``xtest`` and ``xbenchmark`` targets (see below). **Disabled by default**.
