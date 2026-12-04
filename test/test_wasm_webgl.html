@@ -1,45 +1,60 @@
 <!doctype html>
 <meta charset="utf-8">
-<title>xeus-python worker WebGL smoke test</title>
+<title>xeus-python kernel WebGL test</title>
 <pre id="result">Running</pre>
 <script>
 async function smoke({data}) {
     try {
         importScripts(data.moduleUrl);
-        const kernel = await createXeusModule({
+        const module = await createXeusModule({
             locateFile: name => new URL(name, data.moduleUrl).href
         });
-        const assert = (condition, message) => {
-            if (!condition) throw new Error(message);
-        };
-
-        // The extra graphics export must not replace the kernel's existing exports.
-        kernel.FS.writeFile('/webgl-smoke.txt', 'runtime exports preserved');
-        assert(kernel.FS.readFile('/webgl-smoke.txt', {encoding: 'utf8'}) ===
-            'runtime exports preserved', 'filesystem export no longer works');
-
-        if (data.webgl) {
-            assert(kernel.GL && kernel.GL.offscreenCanvases, 'GL canvas registry is missing');
-            const canvas = new OffscreenCanvas(2, 2);
-            const context = kernel.GL.createContext(canvas, {majorVersion: 2, minorVersion: 0});
-            assert(context && kernel.GL.makeContextCurrent(context), 'WebGL2 context creation failed');
-            const gl = kernel.GL.currentContext.GLctx;
-            gl.clearColor(1, 0, 0, 1);
-            gl.clear(gl.COLOR_BUFFER_BIT);
-            const pixel = new Uint8Array(4);
-            gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
-            assert(pixel[0] === 255 && pixel[1] === 0 && pixel[2] === 0 && pixel[3] === 255,
-                'WebGL2 framebuffer did not contain the rendered pixel');
-        } else {
-            assert(kernel.GL === undefined, 'default build unexpectedly exports GL');
-        }
-        postMessage('PASS WebGL ' + (data.webgl ? 'enabled' : 'disabled'));
+        globalThis.Module = module;
+        await module.bootstrap_from_empack_packed_environment(
+            new URL('empack_env_meta.json', data.environmentUrl).href,
+            new URL('kernel_packages/', data.environmentUrl).href,
+            false,
+            true
+        );
+        module.FS.writeFile('/webgl-smoke.txt', 'runtime exports preserved');
+        const response = await fetch(data.pythonUrl);
+        if (!response.ok) throw new Error('Python test fetch failed: ' + response.status);
+        const code = await response.text() + '\ncheck_webgl(' + (data.webgl ? 'True' : 'False') + ')';
+        globalThis.xkernel = new module.xkernel();
+        globalThis.xkernel.start();
+        globalThis.xkernel.get_server().notify_listener({
+            channel: 'shell',
+            header: {
+                msg_id: 'python-webgl-smoke',
+                msg_type: 'execute_request',
+                username: 'test',
+                session: 'webgl-test',
+                date: new Date().toISOString(),
+                version: '5.3'
+            },
+            parent_header: {},
+            metadata: {},
+            content: {
+                code,
+                silent: false,
+                store_history: false,
+                user_expressions: {},
+                allow_stdin: false,
+                stop_on_error: true
+            },
+            buffers: []
+        });
     } catch (error) {
-        postMessage('FAIL ' + error.stack);
+        postMessage('FAIL ' + (error.stack || String(error)));
     }
 }
 
 const params = new URLSearchParams(location.search);
+const environmentUrl = new URL(params.get('environment') ||
+    '../dist/xeus/xeus-python-wasm-host/', location.href);
+if (!environmentUrl.pathname.endsWith('/')) environmentUrl.pathname += '/';
+const expected = 'PASS Python WebGL ' + (params.get('webgl') === '0' ? 'disabled' : 'enabled');
+let stdout = '';
 const workerUrl = URL.createObjectURL(new Blob(['onmessage = ' + smoke.toString()],
     {type: 'text/javascript'}));
 const worker = new Worker(workerUrl);
@@ -48,10 +63,24 @@ const finish = message => {
     worker.terminate();
     URL.revokeObjectURL(workerUrl);
 };
-worker.onmessage = ({data}) => finish(data);
+worker.onmessage = ({data}) => {
+    if (typeof data === 'string') {
+        if (data.startsWith('FAIL ')) finish(data);
+        return;
+    }
+    if (!data || data.parent_header?.msg_id !== 'python-webgl-smoke') return;
+    if (data.header.msg_type === 'stream' && data.content.name === 'stdout') {
+        stdout += data.content.text;
+    } else if (data.header.msg_type === 'execute_reply') {
+        finish(data.content.status === 'ok' && stdout.includes(expected) ?
+            expected : 'FAIL ' + JSON.stringify(data.content));
+    }
+};
 worker.onerror = error => finish('FAIL ' + error.message);
 worker.postMessage({
     moduleUrl: new URL(params.get('module') || '../build-wasm/xpython.js', location.href).href,
+    environmentUrl: environmentUrl.href,
+    pythonUrl: new URL('wasm_webgl.py', location.href).href,
     webgl: params.get('webgl') !== '0'
 });
 </script>

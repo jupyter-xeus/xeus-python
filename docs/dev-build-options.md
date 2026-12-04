@@ -39,15 +39,21 @@ Emscripten ``GL`` runtime available as ``Module.GL``, including its
 The option only affects Emscripten builds; it does not bundle SDL or a notebook
 canvas integration.
 
-For the standalone check, place dynamically linked Wasm libraries, such as
-``libxeus.so``, alongside the built ``xpython.js``.
+The browser check boots the kernel and sends an ``execute_request`` that runs
+``test/wasm_webgl.py``. Python uses ``pyjs`` to create a worker OffscreenCanvas,
+render a WebGL2 pixel, and assert its readback. The default-build check also
+executes Python and verifies the filesystem bridge and absence of ``Module.GL``.
 
-To smoke-test a build, serve this checkout with ``python -m http.server 8000``.
-For a kernel built in ``build-wasm``, open
-``http://localhost:8000/test/test_wasm_webgl.html``. The test renders and reads
-back a pixel using WebGL2 in a worker and checks the filesystem export still
-works. For a default build, add ``?webgl=0``. If the build directory differs, use
-``?module=../your-build-directory/xpython.js`` (and ``&webgl=0`` for a default build).
+Pack the matching Python environment with
+``jupyter lite build --XeusAddon.prefix=$PREFIX --output-dir dist``. For the
+standalone check, place dynamically linked Wasm libraries, such as ``libxeus.so``,
+alongside the built ``xpython.js``.
+
+Serve this checkout with ``python -m http.server 8000`` and open
+``http://localhost:8000/test/test_wasm_webgl.html``. The defaults assume a kernel
+in ``build-wasm`` and an environment in ``dist/xeus/xeus-python-wasm-host``.
+Use ``?module=../your-build-directory/xpython.js&environment=../dist/xeus/your-environment/``
+for other locations, and append ``&webgl=0`` for a default build.
 
 ### Building the Tests
 
