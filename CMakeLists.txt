@@ -43,7 +43,7 @@ option(XPYT_USE_SHARED_XEUS "Link xpython or xpython_extension with the xeus sha
 option(XPYT_USE_SHARED_XEUS_PYTHON "Link xpython and xpython_extension with the xeus-python shared library (instead of the static library)" ON)
 
 option(XPYT_EMSCRIPTEN_WASM_BUILD "Build for wasm with emscripten" OFF)
-option(XPYT_EMSCRIPTEN_WEBGL "Enable WebGL and OffscreenCanvas support in the wasm kernel" OFF)
+option(XPYT_EMSCRIPTEN_WEBGL "Enable WebGL and OffscreenCanvas support in the wasm kernel" ON)
 
 option(XPYT_SANITIZE_ADDRESS "Enable address sanitizer" OFF)
 
