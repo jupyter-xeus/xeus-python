@@ -28,6 +28,27 @@ Both target make use of the two following options:
 
 If ``XPYT_USE_SHARED_XEUS_PYTHON`` is disabled, xpython will be linked statically with xeus-python.
 
+### WebAssembly graphics
+
+- ``XPYT_EMSCRIPTEN_WEBGL``: Enable WebGL 1/2, OpenGL ES 3 entry points, and
+  OffscreenCanvas support in the Emscripten ``xpython`` kernel. **Disabled by default**.
+
+Configure a WebAssembly build with ``-DXPYT_EMSCRIPTEN_WEBGL=ON`` to make the
+Emscripten ``GL`` runtime available as ``Module.GL``, including its
+``offscreenCanvases`` registry. Existing kernel runtime exports are preserved.
+The option only affects Emscripten builds; it does not bundle SDL or a notebook
+canvas integration.
+
+For the standalone check, place dynamically linked Wasm libraries, such as
+``libxeus.so``, alongside the built ``xpython.js``.
+
+To smoke-test a build, serve this checkout with ``python -m http.server 8000``.
+For a kernel built in ``build-wasm``, open
+``http://localhost:8000/test/test_wasm_webgl.html``. The test renders and reads
+back a pixel using WebGL2 in a worker and checks the filesystem export still
+works. For a default build, add ``?webgl=0``. If the build directory differs, use
+``?module=../your-build-directory/xpython.js`` (and ``&webgl=0`` for a default build).
+
 ### Building the Tests
 
 - ``XPYT_BUILD_TESTS``: enables the ``xtest`` and ``xbenchmark`` targets (see below). **Disabled by default**.

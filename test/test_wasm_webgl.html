@@ -1,0 +1,57 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>xeus-python worker WebGL smoke test</title>
+<pre id="result">Running</pre>
+<script>
+async function smoke({data}) {
+    try {
+        importScripts(data.moduleUrl);
+        const kernel = await createXeusModule({
+            locateFile: name => new URL(name, data.moduleUrl).href
+        });
+        const assert = (condition, message) => {
+            if (!condition) throw new Error(message);
+        };
+
+        // The extra graphics export must not replace the kernel's existing exports.
+        kernel.FS.writeFile('/webgl-smoke.txt', 'runtime exports preserved');
+        assert(kernel.FS.readFile('/webgl-smoke.txt', {encoding: 'utf8'}) ===
+            'runtime exports preserved', 'filesystem export no longer works');
+
+        if (data.webgl) {
+            assert(kernel.GL && kernel.GL.offscreenCanvases, 'GL canvas registry is missing');
+            const canvas = new OffscreenCanvas(2, 2);
+            const context = kernel.GL.createContext(canvas, {majorVersion: 2, minorVersion: 0});
+            assert(context && kernel.GL.makeContextCurrent(context), 'WebGL2 context creation failed');
+            const gl = kernel.GL.currentContext.GLctx;
+            gl.clearColor(1, 0, 0, 1);
+            gl.clear(gl.COLOR_BUFFER_BIT);
+            const pixel = new Uint8Array(4);
+            gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
+            assert(pixel[0] === 255 && pixel[1] === 0 && pixel[2] === 0 && pixel[3] === 255,
+                'WebGL2 framebuffer did not contain the rendered pixel');
+        } else {
+            assert(kernel.GL === undefined, 'default build unexpectedly exports GL');
+        }
+        postMessage('PASS WebGL ' + (data.webgl ? 'enabled' : 'disabled'));
+    } catch (error) {
+        postMessage('FAIL ' + error.stack);
+    }
+}
+
+const params = new URLSearchParams(location.search);
+const workerUrl = URL.createObjectURL(new Blob(['onmessage = ' + smoke.toString()],
+    {type: 'text/javascript'}));
+const worker = new Worker(workerUrl);
+const finish = message => {
+    document.getElementById('result').textContent = message;
+    worker.terminate();
+    URL.revokeObjectURL(workerUrl);
+};
+worker.onmessage = ({data}) => finish(data);
+worker.onerror = error => finish('FAIL ' + error.message);
+worker.postMessage({
+    moduleUrl: new URL(params.get('module') || '../build-wasm/xpython.js', location.href).href,
+    webgl: params.get('webgl') !== '0'
+});
+</script>
