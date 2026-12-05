@@ -82,9 +82,23 @@ namespace xpyt_ipython
 namespace xpyt_raw
 {
 
+    struct xmock_compiler
+    {
+        py::object filename_mapper = py::none();
+        py::object get_filename = py::none();
+    };
+
+    struct xmock_display_formatter
+    {
+        py::object format = py::none();
+    };
+
     struct xmock_ipython
     {
-        py::object kernel;
+        py::object kernel = py::none();
+        py::object user_ns = py::dict();
+        py::object compile = py::none();
+        py::object display_formatter = py::none();
         void register_post_execute(py::args, py::kwargs) {};
         void enable_gui(py::args, py::kwargs) {};
         void observe(py::args, py::kwargs) {};
@@ -186,9 +200,21 @@ namespace xpyt_raw
             .def_property_readonly("_parent_header", &xmock_kernel::parent_header)
             .def_readwrite("comm_manager", &xmock_kernel::m_comm_manager);
 
+        py::class_<xmock_compiler>(kernel_module, "MockCompiler")
+            .def(py::init<>())
+            .def_readwrite("filename_mapper", &xmock_compiler::filename_mapper)
+            .def_readwrite("get_filename", &xmock_compiler::get_filename);
+
+        py::class_<xmock_display_formatter>(kernel_module, "MockDisplayFormatter")
+            .def(py::init<>())
+            .def_readwrite("format", &xmock_display_formatter::format);
+
         py::class_<xmock_ipython>(kernel_module, "MockIPython")
             .def(py::init<>())
             .def_readwrite("kernel", &xmock_ipython::kernel)
+            .def_readwrite("user_ns", &xmock_ipython::user_ns)
+            .def_readwrite("compile", &xmock_ipython::compile)
+            .def_readwrite("display_formatter", &xmock_ipython::display_formatter)
             .def("register_post_execute", &xmock_ipython::register_post_execute)
             .def("enable_gui", &xmock_ipython::enable_gui)
             .def("observe", &xmock_ipython::observe)
@@ -208,6 +234,8 @@ namespace xpyt_raw
 
                 m_instance = kernel_module.attr("MockIPython")();
                 m_instance.attr("kernel") = kernel_module.attr("MockKernel")();
+                m_instance.attr("compile") = kernel_module.attr("MockCompiler")();
+                m_instance.attr("display_formatter") = kernel_module.attr("MockDisplayFormatter")();
             }
             return m_instance;
         }

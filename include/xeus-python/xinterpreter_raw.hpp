@@ -71,6 +71,8 @@ namespace xpyt
 
         nl::json interrupt_request_impl() override;
 
+        nl::json internal_request_impl(const nl::json& content) override;
+
         void set_request_context(xeus::xrequest_context context) override;
         const xeus::xrequest_context& get_request_context() const noexcept override;
 

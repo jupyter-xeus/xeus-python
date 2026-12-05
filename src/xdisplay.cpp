@@ -184,7 +184,17 @@ namespace xpyt_raw
 
         if (hasattr(obj, "_repr_mimebundle_"))
         {
-            pub_data = obj.attr("_repr_mimebundle_")(include, exclude);
+            py::object res = obj.attr("_repr_mimebundle_")(include, exclude);
+            if (py::isinstance<py::tuple>(res) && py::len(res) == 2)
+            {
+                py::tuple res_tuple = res;
+                pub_data = res_tuple[0];
+                pub_metadata = res_tuple[1];
+            }
+            else
+            {
+                pub_data = res;
+            }
         }
         else
         {
@@ -199,9 +209,28 @@ namespace xpyt_raw
             compute_repr(obj, "_repr_pdf_", "application/pdf", include, exclude, pub_data, pub_metadata);
         }
 
-        pub_data["text/plain"] = py::str(builtins.attr("repr")(obj));
+        if (!pub_data.contains("text/plain") && should_include("text/plain", include) && !should_exclude("text/plain", exclude))
+        {
+            pub_data["text/plain"] = py::str(builtins.attr("repr")(obj));
+        }
 
         return py::make_tuple(pub_data, pub_metadata);
+    }
+
+    py::tuple format_mime_bundle(const py::object& obj, const py::object& include, const py::object& exclude)
+    {
+        auto to_vec = [](const py::object& seq) -> std::vector<std::string> {
+            std::vector<std::string> res;
+            if (!seq.is_none())
+            {
+                for (const py::handle& item : seq)
+                {
+                    res.push_back(py::str(item));
+                }
+            }
+            return res;
+        };
+        return mime_bundle_repr(obj, to_vec(include), to_vec(exclude));
     }
 
     /****************************
@@ -1171,6 +1200,12 @@ namespace xpyt_raw
         display_module.def("clear_output",
             xclear,
             py::arg("wait") = false);
+
+        display_module.def("format",
+            format_mime_bundle,
+            py::arg("obj"),
+            py::arg("include") = py::none(),
+            py::arg("exclude") = py::none());
 
         display_module.def("display_html", xdisplay_html);
         display_module.def("display_markdown", xdisplay_markdown);
