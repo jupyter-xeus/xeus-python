@@ -12,6 +12,7 @@ import unittest
 import jupyter_kernel_test
 from jupyter_client.manager import start_new_kernel
 import textwrap
+from tempfile import TemporaryFile
 
 class XeusPythonTests(jupyter_kernel_test.KernelTests):
 
@@ -44,6 +45,16 @@ class XeusPythonTests(jupyter_kernel_test.KernelTests):
         self.assertEqual(output_msgs[0]['msg_type'], 'stream')
         self.assertEqual(output_msgs[0]['content']['name'], 'stdout')
         self.assertEqual(output_msgs[0]['content']['text'], '3')
+
+    def test_kernel_lifecycle_does_not_write_to_process_stdout(self):
+        with TemporaryFile() as stdout:
+            manager, client = start_new_kernel(kernel_name=self.kernel_name, stdout=stdout)
+            try:
+                manager.shutdown_kernel()
+            finally:
+                client.stop_channels()
+            stdout.seek(0)
+            self.assertEqual(stdout.read(), b"")
 
     def test_xeus_python_stderr(self):
         reply, output_msgs = self.execute_helper(code='a = []; a.push_back(3)')
