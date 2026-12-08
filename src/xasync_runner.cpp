@@ -12,6 +12,7 @@
 #include <memory>
 
 #include "xasync_runner.hpp"
+#include "xeus-python/xutils.hpp"
 #include "pybind11/embed.h"
 #include "pybind11/pybind11.h"
 
@@ -28,6 +29,7 @@ namespace xpyt
     
     void xasync_runner::run_impl()
     {
+        register_main_thread();
 
         const int fd_shell_int = static_cast<int>(this->get_shell_fd());
         const int fd_controller_int = static_cast<int>(this-> get_shell_controller_fd());
@@ -95,7 +97,35 @@ namespace xpyt
             def _xpyt_shell_poll():
                 loop.call_soon(shell_callback)
 
-            loop.run_forever()
+            global _xpyt_interrupt_loop
+            def _xpyt_interrupt_loop():
+                def _is_awaiting_cell(task):
+                    coro = task.get_coro()
+                    frame = getattr(coro, "cr_frame", None)
+                    return (
+                        frame is not None
+                        and not coro.cr_running
+                        and coro.cr_await is frame.f_locals.get("coro")
+                    )
+
+                def _cancel_running_cells():
+                    for task in list(asyncio.all_tasks(loop)):
+                        if _is_awaiting_cell(task):
+                            task.cancel()
+
+                for task in list(asyncio.all_tasks(loop)):
+                    if _is_awaiting_cell(task):
+                        loop.call_soon_threadsafe(_cancel_running_cells)
+                        return True
+                return False
+
+            global _xpyt_stopping
+            _xpyt_stopping = False
+            while not _xpyt_stopping:
+                try:
+                    loop.run_forever()
+                except KeyboardInterrupt:
+                    pass
     
         def run_main(fd_shell, fd_controller, shell_callback, controller_callback):
             try:
@@ -145,8 +175,10 @@ namespace xpyt
                 import sys
                 
                 def stop_loop(fd_shell, fd_controller):
-                    global _xpyt_shell_poll
+                    global _xpyt_shell_poll, _xpyt_interrupt_loop, _xpyt_stopping
                     _xpyt_shell_poll = None
+                    _xpyt_interrupt_loop = None
+                    _xpyt_stopping = True
                     loop = asyncio.get_event_loop()
                     loop.remove_reader(make_fd(fd_shell))
                     loop.remove_reader(make_fd(fd_controller))
