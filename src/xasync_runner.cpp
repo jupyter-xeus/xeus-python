@@ -99,13 +99,25 @@ namespace xpyt
 
             global _xpyt_interrupt_loop
             def _xpyt_interrupt_loop():
+                def _is_awaiting_cell(task):
+                    coro = task.get_coro()
+                    frame = getattr(coro, "cr_frame", None)
+                    return (
+                        frame is not None
+                        and not coro.cr_running
+                        and coro.cr_await is frame.f_locals.get("coro")
+                    )
+
                 def _cancel_running_cells():
-                    for task in asyncio.all_tasks(loop):
-                        coro = task.get_coro()
-                        frame = getattr(coro, "cr_frame", None)
-                        if frame is not None and coro.cr_await is frame.f_locals.get("coro"):
+                    for task in list(asyncio.all_tasks(loop)):
+                        if _is_awaiting_cell(task):
                             task.cancel()
-                loop.call_soon_threadsafe(_cancel_running_cells)
+
+                for task in list(asyncio.all_tasks(loop)):
+                    if _is_awaiting_cell(task):
+                        loop.call_soon_threadsafe(_cancel_running_cells)
+                        return True
+                return False
 
             global _xpyt_stopping
             _xpyt_stopping = False
