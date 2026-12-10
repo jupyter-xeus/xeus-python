@@ -1,6 +1,6 @@
 name: xeus-python-wasm-build
 channels:
-  - https://prefix.dev/emscripten-forge-4x
+  - https://prefix.dev/emscripten-forge/6x
   - conda-forge
 dependencies:
   - cmake
