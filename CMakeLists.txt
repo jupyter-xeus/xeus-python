@@ -152,8 +152,6 @@ set(XEUS_PYTHON_SRC
     src/xcomm.cpp
     src/xcomm.hpp
     src/xdebugger.cpp
-    src/xdebugpy_client.hpp
-    src/xdebugpy_client.cpp
     src/xdisplay.cpp
     src/xdisplay.hpp
     src/xinput.cpp
@@ -197,6 +195,7 @@ set(XPYTHON_EXTENSION_SRC
 set(XEUS_PYTHON_WASM_SRC
     src/xcomm.cpp
     src/xcomm.hpp
+    src/xdebugger.cpp
     src/xdisplay.cpp
     src/xdisplay.hpp
     src/xinput.cpp

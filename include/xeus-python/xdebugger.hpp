@@ -21,26 +21,44 @@
 
 #include "nlohmann/json.hpp"
 #include "pybind11/pybind11.h"
-#include "xeus-zmq/xdebugger_base.hpp"
-#include "xeus-zmq/xthread.hpp"
+#include "xeus/xeus_context.hpp"
+#include "xeus/xkernel_configuration.hpp"
 #include "xeus_python_config.hpp"
+
+#ifdef __EMSCRIPTEN__
+#include "xeus/xdebugger_emscripten.hpp"
+#else
+#include "xeus-zmq/xdebugger_zmq.hpp"
+#endif
 
 namespace py = pybind11;
 
 namespace xpyt
 {
 
-    class xdebugpy_client;
+#ifdef __EMSCRIPTEN__
+    using debugger_base = xeus::xdebugger_emscripten;
+#else
+    using debugger_base = xeus::xdebugger_zmq;
+#endif
 
-    class XEUS_PYTHON_API debugger : public xeus::xdebugger_base
+    // The debugger of xeus-python: the DAP requests are handled in process
+    // by the Python debugger (xeus_python_shell.debugger.XDebugger, built on
+    // swatter), which sends its events back through post_event.
+    //
+    // In a native kernel, the control channel has its own thread, and the
+    // Python debugger runs in its threaded mode. In JupyterLite, there is a
+    // single thread, which runs the cells: while a cell is stopped, that
+    // thread waits in the Python debugger, which gets the next control
+    // messages through process_control_message.
+    class XEUS_PYTHON_API debugger : public debugger_base
     {
     public:
 
-        using base_type = xeus::xdebugger_base;
+        using base_type = debugger_base;
 
-        debugger(
-                py::dict globals,
-                xeus::xcontext& context,
+        debugger(py::dict globals,
+                 xeus::xcontext& context,
                  const xeus::xkernel_configuration& config,
                  const std::string& user_name,
                  const std::string& session_id,
@@ -50,37 +68,35 @@ namespace xpyt
 
     private:
 
-        nl::json inspect_variables_request(const nl::json& message);
-        nl::json rich_inspect_variables_request(const nl::json& message);
-        nl::json attach_request(const nl::json& message);
-        nl::json configuration_done_request(const nl::json& message);
-        nl::json copy_to_globals_request(const nl::json& message);
-        nl::json modules(const nl::json& message);
-
-        nl::json variables_request_impl(const nl::json& message) override;
-
-        bool start_debugpy();
         bool start() override;
         void stop() override;
         xeus::xdebugger_info get_debugger_info() const override;
         std::string get_cell_temporary_file(const std::string& code) const override;
+        nl::json forward_request(const nl::json& message) override;
 
-        
+        // Requires the GIL
+        py::object get_python_debugger();
+        // Stops the event handling of the base class (and joins the event
+        // thread of a native kernel); the GIL must not be held meanwhile,
+        // since that thread may be waiting for it.
+        void stop_event_handling();
+
         py::dict m_global_dict;
-
-        std::unique_ptr<xdebugpy_client> p_debugpy_client;
-        std::string m_debugpy_host;
-        std::string m_debugpy_port;
-        nl::json m_debugger_config;
         py::object m_pydebugger;
-        xeus::xthread m_client_runner;
-        bool m_copy_to_globals_available;
     };
-
 
     XEUS_PYTHON_API XPYT_FORCE_PYBIND11_EXPORT
     std::unique_ptr<xeus::xdebugger> make_python_debugger(py::dict globals,
                                                           xeus::xcontext& context,
+                                                          const xeus::xkernel_configuration& config,
+                                                          const std::string& user_name,
+                                                          const std::string& session_id,
+                                                          const nl::json& debugger_config);
+
+    // Same as above with the globals of __main__, and the signature of the
+    // debugger builders of xeus (e.g. for xeus::export_kernel in JupyterLite).
+    XEUS_PYTHON_API XPYT_FORCE_PYBIND11_EXPORT
+    std::unique_ptr<xeus::xdebugger> make_python_debugger(xeus::xcontext& context,
                                                           const xeus::xkernel_configuration& config,
                                                           const std::string& user_name,
                                                           const std::string& session_id,
