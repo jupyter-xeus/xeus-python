@@ -3,20 +3,15 @@ channels:
   - https://prefix.dev/emscripten-forge/6x
   - https://prefix.dev/conda-forge
 dependencies:
+  - python-dev
   - ipython
-  - pybind11>=3
   - jedi
   - nlohmann_json
   - nlohmann_json-abi
   - pybind11_json
   - numpy
-  - xeus-lite
+  - xeus-lite-static
   - xeus>=7,<8
-  - pyjs >=4,<5
-  - libpython
-  - zstd
-  - openssl <4
-  - xz
+  - pyjs-dev >=4,<5
   - ipywidgets
   - xeus-python-shell>=0.8.1
-
