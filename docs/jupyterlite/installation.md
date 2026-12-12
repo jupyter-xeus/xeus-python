@@ -2,6 +2,15 @@
 
 # Installation
 
+## Deprecation notice
+
+The `jupyterlite-xeus-python` package is deprecated and has been superseded by the [`jupyterlite-xeus`](https://github.com/jupyterlite/xeus) project.
+
+The installation instructions previously documented on this page apply to the deprecated package and should not be used for new installations.
+
+For current installation instructions and setup information, please refer to the [jupyterlite-xeus documentation](https://github.com/jupyterlite/xeus).
+
+
 You can install `jupyterlite-xeus-python` with conda/mamba
 
 ```
