@@ -1,0 +1,68 @@
+# Builds the wasm kernel from this checkout and tests it with xeus-tester.
+# Used by CI and `pixi run build-wasm32` / `pixi run build-wasm64`.
+# The released package is built in emscripten-forge/recipes.
+context:
+  version: 0.0.0.dev0
+
+package:
+  name: xeus-python
+  version: ${{ version }}
+
+source:
+  path: ..
+
+build:
+  number: 0
+
+requirements:
+  build:
+  - ${{ compiler("cxx") }}
+  - cross-python_${{ target_platform }}
+  - cmake
+  - ninja
+  host:
+  - python-dev
+  - nlohmann_json
+  - nlohmann_json-abi
+  - xeus
+  - xeus-lite-static >=5.0.0
+  - pybind11
+  - pybind11_json
+  - xtl
+  - pyjs-dev >=6.2
+  run:
+  - python
+  - xeus-python-shell-lite >=0.8,<0.9
+
+tests:
+- package_contents:
+    files:
+    - bin/xpython.wasm
+    - bin/xpython.js
+    - share/jupyter/kernels/xpython/kernel.json
+# pytest inside the kernel
+- script: xeus-tester --shim pytest
+  files:
+    recipe:
+    - xeus_test_xpython.py
+  requirements:
+    build:
+    - xeus-tester
+    - playwright  # also run the tests in a browser
+    run:
+    - pytest
+# a plain cell (top-level await)
+- script: xeus-tester
+  files:
+    recipe:
+    - xeus_test_cell.py
+  requirements:
+    build:
+    - xeus-tester
+    - playwright
+
+about:
+  license: BSD-3-Clause
+  license_file: LICENSE
+  summary: Jupyter kernel for Python
+  homepage: https://github.com/jupyter-xeus/xeus-python

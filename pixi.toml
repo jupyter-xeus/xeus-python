@@ -1,0 +1,111 @@
+[workspace]
+name = "xeus-python"
+channels = ["conda-forge"]
+platforms = ["linux-64", "osx-arm64", "osx-64", "win-64"]
+
+[dependencies]
+# build
+cmake = ">=3.31,<4"  # TODO: remove upper pin on CMake
+ninja = "*"
+cxx-compiler = "*"
+# host
+xeus-zmq = ">=4.1.2,<5"
+nlohmann_json = "3.12.0.*"
+pybind11 = ">=2.6.1,<3.0"
+pybind11_json = ">=0.2.6,<0.3"
+python = "3.14.*"
+pip = "*"
+xeus-python-shell = ">=0.8.0,<0.9"
+debugpy = ">=1.6.5"
+ipython = "*"
+# test
+pytest = "*"
+nbval = "*"
+ipympl = "*"
+jupyter_kernel_test = "<0.8"
+doctest = "*"
+pluggy = "1.3.*"
+libboost = "*"
+libboost-devel = "*"
+libboost-headers = "*"
+
+[feature.wasm.dependencies]
+rattler-build = ">=0.79"
+
+[feature.lite.dependencies]
+python = "*"
+micromamba = "*"
+jupyterlite-core = ">=0.7,<0.9"
+jupyter_server = "*"
+ipywidgets = "*"
+# TEMPORARY: jupyterlite-xeus is built from a branch that starts python the
+# pyjs >= 6 way (task `lite-xeus`); these are what it needs to build and run.
+# Back to `jupyterlite-xeus = "*"` once that is released.
+pip = "*"
+git = "*"
+nodejs = "*"
+jupyterlab = ">=4.6,<5"
+empack = ">=5.1.1,<7"
+pyyaml = "*"
+requests = "*"
+
+[environments]
+wasm = { features = ["wasm"], no-default-feature = true }
+lite = { features = ["lite"], no-default-feature = true }
+
+# native build: `pixi run test` (shared libxeus-python) / `pixi run test static`
+[tasks.configure]
+args = [{ arg = "linkage", default = "shared" }]
+cmd = "cmake -S . -B build/{{ linkage }} -GNinja -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH=$CONDA_PREFIX -DCMAKE_INSTALL_PREFIX=$CONDA_PREFIX -DCMAKE_INSTALL_LIBDIR=lib -DPYTHON_EXECUTABLE=$CONDA_PREFIX/bin/python -DXPYT_BUILD_TESTS=ON {% if linkage == 'static' %}-DXPYT_BUILD_SHARED=OFF -DXPYT_USE_SHARED_XEUS_PYTHON=OFF{% else %}-DXPYT_BUILD_STATIC=OFF{% endif %}"
+
+[tasks.build]
+args = [{ arg = "linkage", default = "shared" }]
+cmd = "cmake --build build/{{ linkage }}"
+depends-on = [{ task = "configure", args = ["{{ linkage }}"] }]
+
+[tasks.install]
+args = [{ arg = "linkage", default = "shared" }]
+cmd = "cmake --install build/{{ linkage }} && xpython --version"
+depends-on = [{ task = "build", args = ["{{ linkage }}"] }]
+
+# the C++ tests (debugger)
+[tasks.test-cpp]
+args = [{ arg = "linkage", default = "shared" }]
+cmd = "cmake --build build/{{ linkage }} --target xtest"
+depends-on = [{ task = "install", args = ["{{ linkage }}"] }]
+
+# the kernel tests (jupyter_kernel_test)
+[tasks.test-python]
+args = [{ arg = "linkage", default = "shared" }]
+cmd = "pytest test/test_xeus_python_kernel.py test/test_xeus_python_raw_kernel.py -vvv"
+depends-on = [{ task = "install", args = ["{{ linkage }}"] }]
+
+[tasks.test]
+args = [{ arg = "linkage", default = "shared" }]
+depends-on = [
+    { task = "test-cpp", args = ["{{ linkage }}"] },
+    { task = "test-python", args = ["{{ linkage }}"] },
+]
+
+# python lives in the prefix, xeus-python in <prefix>/Library
+[target.win-64.tasks.configure]
+args = [{ arg = "linkage", default = "shared" }]
+cmd = '''cmake -S . -B build/{{ linkage }} -GNinja -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH=$CONDA_PREFIX/Library -DCMAKE_INSTALL_PREFIX=$CONDA_PREFIX/Library -DXEXTRA_JUPYTER_DATA_DIR=$CONDA_PREFIX/share/jupyter -DXPYT_BUILD_TESTS=ON -DXPYT_BUILD_XPYTHON_EXTENSION=ON '-DXEUS_PYTHONHOME_RELPATH=..\\' -DCMAKE_CXX_FLAGS=/D_SILENCE_TR1_NAMESPACE_DEPRECATION_WARNING {% if linkage == 'static' %}-DXPYT_BUILD_SHARED=OFF -DXPYT_USE_SHARED_XEUS_PYTHON=OFF{% else %}-DXPYT_BUILD_STATIC=OFF{% endif %}'''
+
+# wasm build: builds the kernel as a conda package against emscripten-forge
+# (pyjs >= 6) and tests it with xeus-tester (node + headless browser).
+# tar-bz2 because xeus-tester cannot unpack .conda packages.
+# The previous package is removed first, the index of the local channel is not updated for a rebuilt package.
+[feature.wasm.tasks]
+build-wasm32 = "rm -rf output/emscripten-wasm32 && rattler-build build --recipe recipe -m recipe/variants.yaml --package-format tar-bz2 -c https://repo.prefix.dev/emscripten-forge/6x -c conda-forge --target-platform emscripten-wasm32"
+build-wasm64 = "rm -rf output/emscripten-wasm64 && rattler-build build --recipe recipe -m recipe/variants.yaml --package-format tar-bz2 -c https://repo.prefix.dev/emscripten-forge/6x -c conda-forge --target-platform emscripten-wasm64"
+
+# JupyterLite site with the wasm32 kernel from `build-wasm32` and the example notebooks:
+#   pixi run -e wasm build-wasm32
+#   pixi run -e lite lite-serve
+[feature.lite.tasks]
+lite-env = "rm -rf build/micromamba build/lite-env && micromamba create --yes -r build/micromamba -p build/lite-env --platform emscripten-wasm32 -c file://$PIXI_PROJECT_ROOT/output -c https://repo.prefix.dev/emscripten-forge/6x -c conda-forge xeus-python=0.0.0.dev0 numpy ipywidgets"
+# TEMPORARY, see the dependencies of the feature
+lite-xeus = "pip install --force-reinstall --no-deps git+https://github.com/DerThorsten/jupyterlite-xeus-loader@pyjs6"
+lite-build = { cmd = "jupyter lite build --XeusAddon.prefix=build/lite-env --contents notebooks --output-dir build/lite", depends-on = ["lite-env", "lite-xeus"] }
+lite-serve = { cmd = "python -m http.server 8000 --directory build/lite", depends-on = ["lite-build"] }
