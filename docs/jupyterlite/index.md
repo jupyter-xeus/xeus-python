@@ -1,5 +1,11 @@
 # xeus-python in JupyterLite 🚀🪐
 
+> **Deprecation notice**
+>
+> The `jupyterlite-xeus-python` integration documented on this page is deprecated and has been superseded by [`jupyterlite-xeus`](https://github.com/jupyterlite/xeus).
+>
+> For new installations and the latest setup instructions, please refer to the [jupyterlite-xeus project](https://github.com/jupyterlite/xeus).
+
 The xeus-python kernel is compiled to WebAssembly and installable in JupyterLite!
 
 Features:
