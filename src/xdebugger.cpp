@@ -34,6 +34,20 @@ using namespace std::placeholders;
 
 namespace xpyt
 {
+    namespace
+    {
+        nl::json make_error_response(const nl::json& message, const std::string& error)
+        {
+            return {
+                {"type", "response"},
+                {"request_seq", message["seq"]},
+                {"success", false},
+                {"command", message["command"]},
+                {"message", error}
+            };
+        }
+    }
+
     debugger::debugger(py::dict globals,
                        xeus::xcontext& context,
                        const xeus::xkernel_configuration& config,
@@ -142,13 +156,13 @@ namespace xpyt
         }
         catch (py::error_already_set& e)
         {
-            return {
-                {"type", "response"},
-                {"request_seq", message["seq"]},
-                {"success", false},
-                {"command", message["command"]},
-                {"message", e.what()}
-            };
+            return make_error_response(message, e.what());
+        }
+        catch (std::exception& e)
+        {
+            // e.g. a response holding an object that cannot be converted to
+            // JSON: the request must still get a response.
+            return make_error_response(message, e.what());
         }
     }
 
