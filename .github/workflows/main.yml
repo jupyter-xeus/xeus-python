@@ -72,6 +72,13 @@ jobs:
         timeout-minutes: 40
         working-directory: build/test
 
+      - name: Upload debugger logs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: debugger-logs-${{ matrix.os }}-${{ matrix.build_type }}
+          path: build/test/*.log
+
       - name: Test xeus-python Python
         run: pytest . -vvv
 
