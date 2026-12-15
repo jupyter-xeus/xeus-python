@@ -29,7 +29,7 @@ requirements:
   - pybind11
   - pybind11_json
   - xtl
-  - pyjs-dev >=6.2
+  - pyjs-dev >=7
   run:
   - python
   - xeus-python-shell-lite >=0.8,<0.9
