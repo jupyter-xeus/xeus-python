@@ -20,7 +20,15 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          # the site is built and deployed from the wasm32 kernel
           - name: Github-page
+            target: wasm32
+            sizeof_void_p: 4
+          - name: wasm64
+            target: wasm64
+            sizeof_void_p: 8
+            # the toolchain file takes the pointer size from the C flags
+            cmake_args: -DCMAKE_C_FLAGS=-m64
 
     steps:
       - uses: actions/checkout@v5
@@ -33,6 +41,8 @@ jobs:
           environment-file: environment-wasm-build.yml
           init-shell: bash
           environment-name: xeus-python-wasm-build
+          # (the file has the wasm32 compiler; the wasm64 one comes on top)
+          create-args: emscripten_emscripten-${{ matrix.target }}
 
       - name: Set ncpus
         run: echo "ncpus=$(nproc --all)" >> $GITHUB_ENV
@@ -43,7 +53,7 @@ jobs:
           set -eux
 
           micromamba create \
-            -f environment-wasm-host.yml --platform=emscripten-wasm32 \
+            -f environment-wasm-host.yml --platform=emscripten-${{ matrix.target }} \
             -c https://prefix.dev/emscripten-forge/6x \
             -c https://prefix.dev/conda-forge
 
@@ -63,7 +73,7 @@ jobs:
             -DCMAKE_VERBOSE_MAKEFILE=ON \
             -Dpybind11_DIR=$CONDA_PREFIX/share/cmake/pybind11 \
             -DPYBIND11_PYTHONLIBS_OVERWRITE=OFF \
-            -DPYTHON_SIZEOF_VOID_P=4 \
+            -DPYTHON_SIZEOF_VOID_P=${{ matrix.sizeof_void_p }} ${{ matrix.cmake_args }} \
             -DPYTHON_INCLUDE_DIR=$PREFIX/include/python$PY_VER \
             -DPYTHON_LIBRARIES="$PREFIX/lib/libbz2.a;\
           $PREFIX/lib/libz.a;\
@@ -108,13 +118,14 @@ jobs:
         run: |
           set -eux
           export PKG_NAME=xeus-python
-          export target_platform=emscripten-wasm32
+          export target_platform=emscripten-${{ matrix.target }}
           cd test/wasm/pytest
           xeus-tester --kernel xeus-python --spec xpython --shim pytest
           cd ../cell
           xeus-tester --kernel xeus-python --spec xpython
 
       - name: Jupyter Lite integration
+        if: matrix.target == 'wasm32'
         shell: bash -l {0}
         run: |
           THIS_DIR=$(pwd)
@@ -125,6 +136,7 @@ jobs:
 
 
       - name: Upload artifact
+        if: matrix.target == 'wasm32'
         uses: actions/upload-pages-artifact@v4
         with:
           path: ./dist
