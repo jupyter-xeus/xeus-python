@@ -12,6 +12,7 @@
 #include <emscripten/bind.h>
 
 #include "xeus/xembind.hpp"
+#include "xeus-python/xdebugger.hpp"
 #include "xeus-python/xinterpreter_wasm.hpp"
 
 // pyjs (>= 6) needs no code here: libpyjs brings the module `pyjs_core` and
@@ -20,5 +21,8 @@
 EMSCRIPTEN_BINDINGS(my_module) {
     xeus::export_core();
     using interpreter_type = xpyt::wasm_interpreter;
-    xeus::export_kernel<interpreter_type>("xkernel");
+    //xeus::export_kernel<interpreter_type>("xkernel");
+    xeus::export_kernel<interpreter_type,
+                        &xeus::default_builder<interpreter_type>,
+                        &xpyt::make_python_debugger>("xkernel");
 }

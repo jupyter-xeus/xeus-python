@@ -43,6 +43,7 @@ option(XPYT_USE_SHARED_XEUS "Link xpython or xpython_extension with the xeus sha
 option(XPYT_USE_SHARED_XEUS_PYTHON "Link xpython and xpython_extension with the xeus-python shared library (instead of the static library)" ON)
 
 option(XPYT_EMSCRIPTEN_WASM_BUILD "Build for wasm with emscripten" OFF)
+option(XPYT_EMSCRIPTEN_WEBGL "Enable WebGL and OffscreenCanvas support in the wasm kernel" ON)
 
 option(XPYT_SANITIZE_ADDRESS "Enable address sanitizer" OFF)
 
@@ -137,8 +138,6 @@ set(XEUS_PYTHON_SRC
     src/xcomm.cpp
     src/xcomm.hpp
     src/xdebugger.cpp
-    src/xdebugpy_client.hpp
-    src/xdebugpy_client.cpp
     src/xdisplay.cpp
     src/xdisplay.hpp
     src/xinput.cpp
@@ -182,6 +181,7 @@ set(XPYTHON_EXTENSION_SRC
 set(XEUS_PYTHON_WASM_SRC
     src/xcomm.cpp
     src/xcomm.hpp
+    src/xdebugger.cpp
     src/xdisplay.cpp
     src/xdisplay.hpp
     src/xinput.cpp
@@ -314,8 +314,11 @@ macro(xpyt_create_target target_name src headers linkage output_name)
         target_link_libraries(${target_name} PRIVATE "-undefined dynamic_lookup")
     endif ()
 
-    find_package(Threads) # TODO: add Threads as a dependence of xeus-static?
-    target_link_libraries(${target_name} PRIVATE ${CMAKE_THREAD_LIBS_INIT})
+    if (NOT EMSCRIPTEN)
+        # With Emscripten, this would add -pthread and require shared memory
+        find_package(Threads) # TODO: add Threads as a dependence of xeus-static?
+        target_link_libraries(${target_name} PRIVATE ${CMAKE_THREAD_LIBS_INIT})
+    endif ()
 
     if (XEUS_PYTHONHOME_RELPATH)
         target_compile_definitions(${target_name} PRIVATE XEUS_PYTHONHOME_RELPATH=${XEUS_PYTHONHOME_RELPATH})
@@ -403,6 +406,21 @@ if (EMSCRIPTEN)
         PUBLIC "SHELL: -s MAIN_MODULE=1"
         PUBLIC "-s DEFAULT_LIBRARY_FUNCS_TO_INCLUDE=\"['\$Browser', '\$ERRNO_CODES']\" "
     )
+
+    if (XPYT_EMSCRIPTEN_WEBGL)
+        target_link_options(xpython
+            PUBLIC "SHELL: -s OFFSCREENCANVAS_SUPPORT=1"
+            PUBLIC "SHELL: -s MAX_WEBGL_VERSION=2"
+            PUBLIC "SHELL: -s FULL_ES3=1"
+            PUBLIC "SHELL: -s GL_ENABLE_GET_PROC_ADDRESS=1"
+            PUBLIC "SHELL: -Wl,--undefined=emscripten_webgl2_get_proc_address"
+        )
+        # Preserve the runtime exports supplied by xeus_wasm_link_options.
+        file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/post_webgl.js" "Module.GL = GL;\n")
+        target_link_options(xpython
+            PUBLIC "SHELL: --post-js ${CMAKE_CURRENT_BINARY_DIR}/post_webgl.js"
+        )
+    endif()
 endif()
 
 # Tests

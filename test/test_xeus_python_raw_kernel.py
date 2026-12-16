@@ -74,6 +74,13 @@ class XeusPythonRawTests(jupyter_kernel_test.KernelTests):
             traceback[2]
         )
 
+    def test_xeus_python_comments_only(self):
+        self.flush_channels()
+        for code in ["#", "# comment\n# another comment", ""]:
+            reply, output_msgs = self.execute_helper(code=code)
+            self.assertEqual(reply['content']['status'], 'ok')
+            self.assertEqual(output_msgs, [])
+
 
 if __name__ == '__main__':
     unittest.main()

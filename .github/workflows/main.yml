@@ -34,6 +34,13 @@ jobs:
         run: pixi run test-cpp ${{ matrix.linkage }}
         timeout-minutes: 40
 
+      - name: Upload debugger logs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: debugger-logs-${{ matrix.os }}-${{ matrix.linkage }}
+          path: build/${{ matrix.linkage }}/test/*.log
+
       - name: Test xeus-python Python
         run: pixi run test-python ${{ matrix.linkage }}
 

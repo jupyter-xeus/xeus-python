@@ -24,7 +24,7 @@ requirements:
   - python-dev
   - nlohmann_json
   - nlohmann_json-abi
-  - xeus
+  - xeus >=7,<8
   - xeus-lite-static >=5.0.0
   - pybind11
   - pybind11_json
@@ -32,7 +32,7 @@ requirements:
   - pyjs-dev >=7
   run:
   - python
-  - xeus-python-shell-lite >=0.8,<0.9
+  - xeus-python-shell-lite >=0.9,<0.10
 
 tests:
 - package_contents:

@@ -5,7 +5,7 @@
   ],
   "language": "python",
   "metadata": {
-    "debugger": false,
+    "debugger": true,
     "shared": {
       "libxeus.so": "lib/libxeus.so"
     }
