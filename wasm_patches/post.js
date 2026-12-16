@@ -1,17 +1,14 @@
-// Emscripten doesn't make UTF8ToString or wasmTable available on Module by default...
-Module.UTF8ToString = UTF8ToString;
-Module.wasmTable = wasmTable;
 // Emscripten has a bug where it accidentally exposes an empty object as Module.ERRNO_CODES
 Module.ERRNO_CODES = ERRNO_CODES;
 
-Module['async_init'] = async function(
-    kernel_root_url,
-    pkg_root_url,
-    verbose
-) {
-    return Module['bootstrap_from_empack_packed_environment'](
-        `${kernel_root_url}/empack_env_meta.json`, /* packages_json_url */
-        pkg_root_url,                              /* package_tarballs_root_url */
-        verbose                                    /* verbose */
-    );
-};
+// Python is started from C++ when the kernel is created (wasm_interpreter,
+// src/xinterpreter_wasm.cpp): a loader only fills the file system and creates
+// the kernel, as for any other xeus kernel.
+//
+// TODO: empty shims. Released loaders (mambajs' `bootstrapPython`, used by
+// jupyterlite-xeus and xeus-runner) still call these two functions of older
+// pyjs versions for the kernel `xpython`. Once that python specific step is
+// removed upstream, both can go away. For jupyterlite-xeus that is done in
+// https://github.com/DerThorsten/jupyterlite-xeus-loader/tree/pyjs6
+Module['init_phase_1'] = async function() {};
+Module['init_phase_2'] = function() {};

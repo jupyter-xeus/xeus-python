@@ -12,6 +12,8 @@ dependencies:
   - numpy
   - xeus-lite-static
   - xeus>=7,<8
-  - pyjs-dev >=4,<5
+  - pyjs-dev >=7
   - ipywidgets
   - xeus-python-shell>=0.8.1
+  # Test dependencies (test/wasm)
+  - pytest
