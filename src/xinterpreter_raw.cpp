@@ -66,6 +66,8 @@ namespace xpyt
 
     void raw_interpreter::configure_impl()
     {
+        register_main_thread();
+
         if (m_release_gil_at_startup)
         {
             // The GIL is not held by default by the interpreter, so every time we need to execute Python code we
@@ -344,6 +346,7 @@ namespace xpyt
 
     nl::json raw_interpreter::interrupt_request_impl()
     {
+        interrupt_execution();
         return xeus::create_interrupt_reply();
     }
 

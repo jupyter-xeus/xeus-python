@@ -60,6 +60,12 @@ namespace xpyt
     void sigkill_handler(int sig);
 
     XEUS_PYTHON_API
+    void register_main_thread();
+
+    XEUS_PYTHON_API
+    void interrupt_execution();
+
+    XEUS_PYTHON_API
     void print_pythonhome();
 
     XEUS_PYTHON_API

@@ -81,6 +81,31 @@ class XeusPythonRawTests(jupyter_kernel_test.KernelTests):
             self.assertEqual(reply['content']['status'], 'ok')
             self.assertEqual(output_msgs, [])
 
+    def test_interrupt_sync_code(self):
+        import time
+
+        self.flush_channels()
+        msg_id = self.kc.execute("import time\ntime.sleep(10)")
+        while True:
+            msg = self.kc.get_iopub_msg(timeout=30)
+            if msg['msg_type'] == 'execute_input' and msg['parent_header'].get('msg_id') == msg_id:
+                break
+        time.sleep(0.25)
+
+        self.km.interrupt_kernel()
+        reply = self.kc.get_shell_msg(timeout=10)
+        self.assertEqual(reply['parent_header']['msg_id'], msg_id)
+        self.assertEqual(reply['content']['status'], 'error')
+        self.assertEqual(reply['content']['ename'], 'KeyboardInterrupt')
+
+        while True:
+            msg = self.kc.get_iopub_msg(timeout=30)
+            if msg['msg_type'] == 'status' and msg['content']['execution_state'] == 'idle' and msg['parent_header'].get('msg_id') == msg_id:
+                break
+
+        reply, _ = self.execute_helper(code='1 + 1')
+        self.assertEqual(reply['content']['status'], 'ok')
+
 
 if __name__ == '__main__':
     unittest.main()
