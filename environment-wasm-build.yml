@@ -18,3 +18,6 @@ dependencies:
   - jupyterlite-xeus>=4.5.2
   - # widgets
   - ipywidgets
+  # Tests of the wasm kernel (test/wasm), also in a headless browser
+  - xeus-tester
+  - playwright

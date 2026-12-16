@@ -84,6 +84,36 @@ jobs:
 
           emmake make -j${{ env.ncpus }} install
 
+      # TEMPORARY: xeus-tester takes the kernel from a package; testing the
+      # kernel installed in the prefix needs xeus-runner/xeus-runner#70 and the
+      # matching xeus-tester (branch xeus-tester-prefix), both not released yet.
+      # Remove this step once they are.
+      - name: Patch xeus-tester
+        shell: bash -l {0}
+        run: |
+          set -eux
+          git clone --depth 1 -b kernel-from-prefix \
+            https://github.com/DerThorsten/xeus-runner $RUNNER_TEMP/xeus-runner
+          (cd $RUNNER_TEMP/xeus-runner && npm install && npm run build)
+          SHARE=$CONDA_PREFIX/share/xeus-tester
+          rm -rf $SHARE/dist_node $SHARE/dist_web
+          cp -r $RUNNER_TEMP/xeus-runner/dist_node $RUNNER_TEMP/xeus-runner/dist_web $SHARE/
+          curl -fsSL -o $SHARE/xeus_tester.mjs \
+            https://raw.githubusercontent.com/DerThorsten/recipes/xeus-tester-prefix/recipes/recipes_native/xeus-tester/xeus_tester.mjs
+
+      # Runs the test files in the installed kernel: node and headless browser,
+      # main thread and worker
+      - name: Test xeus-python
+        shell: bash -l {0}
+        run: |
+          set -eux
+          export PKG_NAME=xeus-python
+          export target_platform=emscripten-wasm32
+          cd test/wasm/pytest
+          xeus-tester --kernel xeus-python --spec xpython --shim pytest
+          cd ../cell
+          xeus-tester --kernel xeus-python --spec xpython
+
       - name: Jupyter Lite integration
         shell: bash -l {0}
         run: |
@@ -98,33 +128,6 @@ jobs:
         uses: actions/upload-pages-artifact@v4
         with:
           path: ./dist
-
-  # Builds the kernel as a conda package (recipe/) for wasm32 and wasm64 and
-  # tests it with xeus-tester: node and headless browser, main thread and worker
-  test-wasm:
-    runs-on: ubuntu-latest
-
-    strategy:
-      fail-fast: false
-      matrix:
-        target: [wasm32, wasm64]
-
-    steps:
-      - uses: actions/checkout@v5
-
-      - name: Install mamba
-        uses: mamba-org/setup-micromamba@v2
-        with:
-          environment-name: xeus-python-wasm-test
-          create-args: rattler-build
-
-      - name: Build and test
-        shell: bash -l {0}
-        run: |
-          rattler-build build --recipe recipe -m recipe/variants.yaml \
-            --package-format tar-bz2 \
-            -c https://repo.prefix.dev/emscripten-forge/6x -c conda-forge \
-            --target-platform emscripten-${{ matrix.target }}
 
   deploy:
     needs: build

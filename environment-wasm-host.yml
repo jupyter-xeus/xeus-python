@@ -15,3 +15,5 @@ dependencies:
   - pyjs-dev >=7
   - ipywidgets
   - xeus-python-shell>=0.8.1
+  # Test dependencies (test/wasm)
+  - pytest
