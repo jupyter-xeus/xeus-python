@@ -9,6 +9,11 @@ on:
     branches:
     - main
 
+defaults:
+  run:
+    shell: bash -l {0}
+
+
 jobs:
   test-unix:
 
@@ -18,31 +23,64 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-22.04, ubuntu-24.04, macos-15, macos-26]
-        linkage: [static, shared]
+        build_type: [static_build, shared_build]
 
     steps:
       - uses: actions/checkout@v5
 
-      - uses: prefix-dev/setup-pixi@v0.9.0
+      - name: Install micromamba
+        uses: mamba-org/setup-micromamba@v2
         with:
-          environments: default
+          environment-file: environment-dev.yml
 
-      - name: Build and install
-        run: pixi run install ${{ matrix.linkage }}
+      - name: Make build directory
+        run: mkdir build
+
+      - name: Static build option
+        if: matrix.build_type == 'static_build'
+        run: |
+          CMAKE_EXTRA_ARGS="$CMAKE_EXTRA_ARGS -DXPYT_BUILD_SHARED=OFF -DXPYT_USE_SHARED_XEUS_PYTHON=OFF"
+          echo "CMAKE_EXTRA_ARGS=$CMAKE_EXTRA_ARGS" >> $GITHUB_ENV
+
+      - name: Shared build option
+        if: matrix.build_type == 'shared_build'
+        run: |
+          CMAKE_EXTRA_ARGS="$CMAKE_EXTRA_ARGS -DXPYT_BUILD_STATIC=OFF"
+          echo "CMAKE_EXTRA_ARGS=$CMAKE_EXTRA_ARGS" >> $GITHUB_ENV
+
+      - name: Configure cmake
+        run: |
+          cmake .. \
+            -D CMAKE_PREFIX_PATH=$CONDA_PREFIX \
+            -D CMAKE_INSTALL_PREFIX=$CONDA_PREFIX \
+            -D CMAKE_INSTALL_LIBDIR=lib \
+            -D PYTHON_EXECUTABLE=`which python` \
+            -D XPYT_BUILD_TESTS=ON \
+            ${{ env.CMAKE_EXTRA_ARGS }}
+        working-directory: build
+
+      - name: Install
+        run: make -j ${{ runner.os == 'macOS' && 3 || 4 }} install
+        working-directory: build
+
+      - name: Print version
+        run: xpython --version
 
       - name: Test xeus-python C++
-        run: pixi run test-cpp ${{ matrix.linkage }}
+        run: |
+              ./test_xeus_python
         timeout-minutes: 40
+        working-directory: build/test
 
       - name: Upload debugger logs
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: debugger-logs-${{ matrix.os }}-${{ matrix.linkage }}
-          path: build/${{ matrix.linkage }}/test/*.log
+          name: debugger-logs-${{ matrix.os }}-${{ matrix.build_type }}
+          path: build/test/*.log
 
       - name: Test xeus-python Python
-        run: pixi run test-python ${{ matrix.linkage }}
+        run: pytest . -vvv
 
   test-win:
 
@@ -52,21 +90,62 @@ jobs:
       fail-fast: false
       matrix:
         os: [windows-2022, windows-2025]
-        linkage: [static, shared]
+        build_type: [static_build, shared_build]
 
     steps:
       - uses: actions/checkout@v5
 
-      - uses: prefix-dev/setup-pixi@v0.9.0
+      - name: Install micromamba
+        uses: mamba-org/setup-micromamba@v2
         with:
-          environments: default
+          init-shell: cmd.exe
+          environment-file: environment-dev.yml
+
+      - name: Make build directory
+        run: mkdir build
+
+      - name: Static build option
+        if: matrix.build_type == 'static_build'
+        run: |
+          CMAKE_EXTRA_ARGS="$CMAKE_EXTRA_ARGS -DXPYT_BUILD_SHARED=OFF -DXPYT_USE_SHARED_XEUS_PYTHON=OFF"
+          echo "CMAKE_EXTRA_ARGS=$CMAKE_EXTRA_ARGS" >> $GITHUB_ENV
+
+      - name: Shared build option
+        if: matrix.build_type == 'shared_build'
+        run: |
+          CMAKE_EXTRA_ARGS="$CMAKE_EXTRA_ARGS -DXPYT_BUILD_STATIC=OFF"
+          echo "CMAKE_EXTRA_ARGS=$CMAKE_EXTRA_ARGS" >> $GITHUB_ENV
+
+      - name: Configure cmake
+        shell: cmd /C call {0}
+        run: |
+          cmake .. ^
+            -GNinja ^
+            -DCMAKE_BUILD_TYPE=Release ^
+            -DXPYT_BUILD_TESTS=ON ^
+            -DCMAKE_INSTALL_PREFIX="%CONDA_PREFIX%\Library" ^
+            -DXEXTRA_JUPYTER_DATA_DIR=%CONDA_PREFIX%\share\jupyter ^
+            -DXPYT_BUILD_XPYTHON_EXTENSION=ON ^
+            -DXEUS_PYTHONHOME_RELPATH=..\\ ^
+            -DCMAKE_CXX_FLAGS=/D_SILENCE_TR1_NAMESPACE_DEPRECATION_WARNING ^
+            ${{ env.CMAKE_EXTRA_ARGS }}
+        working-directory: build
 
       - name: Build and install
-        run: pixi run install ${{ matrix.linkage }}
+        shell: cmd /C call {0}
+        run: |
+          set CL=/MP
+          ninja install
+        working-directory: build
 
       - name: Test xeus-python Python
-        run: pixi run test-python ${{ matrix.linkage }}
+        shell: cmd /C call {0}
+        run: pytest . -vvv
 
       - name: Test xeus-python C++
-        run: pixi run test-cpp ${{ matrix.linkage }}
+        shell: cmd /C call {0}
+        run: |
+            test_xeus_python
         timeout-minutes: 40
+        working-directory: build\test
+

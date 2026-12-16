@@ -1,0 +1,20 @@
+name: xeus-python-wasm-build
+channels:
+  - https://prefix.dev/emscripten-forge/6x
+  - conda-forge
+dependencies:
+  - cmake
+  - emscripten_emscripten-wasm32
+  - pip
+  - python=3.14
+  # pybind11 is header-only; it is taken from the build environment because
+  # the conda-forge package cannot be installed for emscripten-wasm32
+  - pybind11>=3
+  - yarn
+  - click
+  # JupyterLite
+  - jupyterlite-core >0.6
+  - jupyter_server
+  - jupyterlite-xeus>=4.5.2
+  - # widgets
+  - ipywidgets

@@ -13,53 +13,121 @@ permissions:
   id-token: write
 
 jobs:
-  # builds the wasm kernel as a conda package against emscripten-forge (6x)
-  # and runs it with xeus-tester in node and in a headless browser
-  wasm:
-    name: ${{ matrix.target }}
+  build:
     runs-on: ubuntu-latest
+
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Github-page
+
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - name: Install mamba
+        uses: mamba-org/setup-micromamba@v2
+        with:
+          environment-file: environment-wasm-build.yml
+          init-shell: bash
+          environment-name: xeus-python-wasm-build
+
+      - name: Set ncpus
+        run: echo "ncpus=$(nproc --all)" >> $GITHUB_ENV
+
+      - name: Build xeus-python
+        shell: bash -l {0}
+        run: |
+          set -eux
+
+          micromamba create \
+            -f environment-wasm-host.yml --platform=emscripten-wasm32 \
+            -c https://prefix.dev/emscripten-forge/6x \
+            -c https://prefix.dev/conda-forge
+
+          # emscripten's activation script sets LDFLAGS to -L/lib since PREFIX
+          # is not defined at activation time; it makes wasm-ld pick the system libc.
+          unset LDFLAGS
+
+          export PREFIX=$MAMBA_ROOT_PREFIX/envs/xeus-python-wasm-host
+          echo "PREFIX=$PREFIX" >> $GITHUB_ENV
+          export PY_VER=3.14
+          emcmake cmake . \
+            -DCMAKE_PREFIX_PATH=$PREFIX \
+            -DCMAKE_INSTALL_PREFIX=$PREFIX \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_FIND_ROOT_PATH_MODE_PACKAGE=ON \
+            -DXPYT_EMSCRIPTEN_WASM_BUILD=ON \
+            -DCMAKE_VERBOSE_MAKEFILE=ON \
+            -Dpybind11_DIR=$CONDA_PREFIX/share/cmake/pybind11 \
+            -DPYBIND11_PYTHONLIBS_OVERWRITE=OFF \
+            -DPYTHON_SIZEOF_VOID_P=4 \
+            -DPYTHON_INCLUDE_DIR=$PREFIX/include/python$PY_VER \
+            -DPYTHON_LIBRARIES="$PREFIX/lib/libbz2.a;\
+          $PREFIX/lib/libz.a;\
+          $PREFIX/lib/libsqlite3.a;\
+          $PREFIX/lib/libffi.a;\
+          $PREFIX/lib/libzstd.a;\
+          $PREFIX/lib/libssl.a;\
+          $PREFIX/lib/libcrypto.a;\
+          $PREFIX/lib/liblzma.a;\
+          $PREFIX/lib/python$PY_VER/static/libexpat.a;\
+          $PREFIX/lib/python$PY_VER/static/libmpdec.a;\
+          $PREFIX/lib/python$PY_VER/static/libHacl_Hash_BLAKE2.a;\
+          $PREFIX/lib/python$PY_VER/static/libHacl_Hash_MD5.a;\
+          $PREFIX/lib/python$PY_VER/static/libHacl_Hash_SHA1.a;\
+          $PREFIX/lib/python$PY_VER/static/libHacl_Hash_SHA2.a;\
+          $PREFIX/lib/python$PY_VER/static/libHacl_Hash_SHA3.a;\
+          $PREFIX/lib/libpython$PY_VER.a;"
+
+          emmake make -j${{ env.ncpus }} install
+
+      - name: Jupyter Lite integration
+        shell: bash -l {0}
+        run: |
+          THIS_DIR=$(pwd)
+          jupyter lite build \
+              --XeusAddon.prefix=${{ env.PREFIX }} \
+              --contents notebooks/ \
+              --output-dir dist 
+
+
+      - name: Upload artifact
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: ./dist
+
+  # Builds the kernel as a conda package (recipe/) for wasm32 and wasm64 and
+  # tests it with xeus-tester: node and headless browser, main thread and worker
+  test-wasm:
+    runs-on: ubuntu-latest
+
     strategy:
       fail-fast: false
       matrix:
         target: [wasm32, wasm64]
-    steps:
-      - uses: actions/checkout@v5
-      - uses: prefix-dev/setup-pixi@v0.9.0
-        with:
-          environments: wasm
-      - name: Build and test
-        run: pixi run -e wasm build-${{ matrix.target }}
-      - name: Upload the package
-        if: matrix.target == 'wasm32'
-        uses: actions/upload-artifact@v4
-        with:
-          name: wasm32-package
-          path: |
-            output/emscripten-wasm32
-            output/noarch
 
-  # JupyterLite site with the wasm32 kernel and the example notebooks
-  lite:
-    needs: wasm
-    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
-      - uses: actions/download-artifact@v4
+
+      - name: Install mamba
+        uses: mamba-org/setup-micromamba@v2
         with:
-          name: wasm32-package
-          path: output
-      - uses: prefix-dev/setup-pixi@v0.9.0
-        with:
-          environments: lite
-      - name: Build the site
-        run: pixi run -e lite lite-build
-      - name: Upload artifact
-        uses: actions/upload-pages-artifact@v4
-        with:
-          path: build/lite
+          environment-name: xeus-python-wasm-test
+          create-args: rattler-build
+
+      - name: Build and test
+        shell: bash -l {0}
+        run: |
+          rattler-build build --recipe recipe -m recipe/variants.yaml \
+            --package-format tar-bz2 \
+            -c https://repo.prefix.dev/emscripten-forge/6x -c conda-forge \
+            --target-platform emscripten-${{ matrix.target }}
 
   deploy:
-    needs: lite
+    needs: build
     if: github.ref == 'refs/heads/main'
     permissions:
       pages: write

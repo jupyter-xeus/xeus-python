@@ -1,0 +1,17 @@
+name: xeus-python-wasm-host
+channels:
+  - https://prefix.dev/emscripten-forge/6x
+  - https://prefix.dev/conda-forge
+dependencies:
+  - python-dev
+  - ipython
+  - jedi
+  - nlohmann_json
+  - nlohmann_json-abi
+  - pybind11_json
+  - numpy
+  - xeus-lite-static
+  - xeus>=7,<8
+  - pyjs-dev >=7
+  - ipywidgets
+  - xeus-python-shell>=0.8.1

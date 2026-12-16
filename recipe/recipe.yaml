@@ -1,5 +1,7 @@
 # Builds the wasm kernel from this checkout and tests it with xeus-tester.
-# Used by CI and `pixi run build-wasm32` / `pixi run build-wasm64`.
+# Used by CI (job `test-wasm`), locally:
+#   rattler-build build --recipe recipe -m recipe/variants.yaml --package-format tar-bz2 \
+#     -c https://repo.prefix.dev/emscripten-forge/6x -c conda-forge --target-platform emscripten-wasm32
 # The released package is built in emscripten-forge/recipes.
 context:
   version: 0.0.0.dev0
