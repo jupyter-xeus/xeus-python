@@ -66,10 +66,8 @@ int main(int argc, char* argv[])
     std::clog << "registering handler for SIGSEGV" << std::endl;
     signal(SIGSEGV, xpyt::sigsegv_handler);
 
-    // Registering SIGINT and SIGKILL handlers
     signal(SIGKILL, xpyt::sigkill_handler);
 #endif
-    signal(SIGINT, xpyt::sigkill_handler);
 
     // Python initialization
     PyStatus status;

@@ -60,6 +60,8 @@ namespace xpyt
 
     void interpreter::configure_impl()
     {
+        register_main_thread();
+
         if (m_release_gil_at_startup)
         {
             // The GIL is not held by default by the interpreter, so every time we need to execute Python code we
@@ -335,6 +337,22 @@ namespace xpyt
 
     nl::json interpreter::interrupt_request_impl()
     {
+        bool interrupted_async = false;
+        {
+            py::gil_scoped_acquire acquire;
+            if (this->m_global_dict.contains("_xpyt_interrupt_loop"))
+            {
+                py::object interrupt_loop = this->m_global_dict["_xpyt_interrupt_loop"];
+                if (!interrupt_loop.is_none())
+                {
+                    interrupted_async = interrupt_loop().cast<bool>();
+                }
+            }
+        }
+        if (!interrupted_async)
+        {
+            interrupt_execution();
+        }
         return xeus::create_interrupt_reply();
     }
 

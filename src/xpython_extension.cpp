@@ -62,10 +62,8 @@ void launch(const py::list args_list)
     std::clog << "registering handler for SIGSEGV" << std::endl;
     signal(SIGSEGV, xpyt::sigsegv_handler);
 
-    // Registering SIGINT and SIGKILL handlers
     signal(SIGKILL, xpyt::sigkill_handler);
 #endif
-    signal(SIGINT, xpyt::sigkill_handler);
 
     bool raw_mode = xpyt::extract_option("-r", "--raw", argc, argv.data());
     std::string connection_filename = xeus::extract_filename(argc, argv.data());

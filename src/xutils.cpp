@@ -8,6 +8,7 @@
 * The full license is in the file LICENSE, distributed with this software. *
 ****************************************************************************/
 
+#include <atomic>
 #include <cmath>
 #include <cstdlib>
 #include <functional>
@@ -27,6 +28,11 @@
 #endif
 #include <stdlib.h>
 #include <unistd.h>
+#endif
+
+#if !defined(_WIN32) && !defined(XPYT_EMSCRIPTEN_WASM_BUILD)
+#include <pthread.h>
+#include <signal.h>
 #endif
 
 #include "nlohmann/json.hpp"
@@ -104,6 +110,41 @@ namespace xpyt
     {
         exit(0);
     }
+
+#if !defined(_WIN32) && !defined(XPYT_EMSCRIPTEN_WASM_BUILD)
+    namespace
+    {
+        std::atomic<bool> s_has_main_thread{false};
+        pthread_t s_main_thread;
+    }
+
+    void register_main_thread()
+    {
+        s_main_thread = pthread_self();
+        s_has_main_thread.store(true, std::memory_order_release);
+    }
+
+    void interrupt_execution()
+    {
+        if (s_has_main_thread.load(std::memory_order_acquire))
+        {
+            pthread_kill(s_main_thread, SIGINT);
+        }
+        else
+        {
+            PyErr_SetInterrupt();
+        }
+    }
+#else
+    void register_main_thread()
+    {
+    }
+
+    void interrupt_execution()
+    {
+        PyErr_SetInterrupt();
+    }
+#endif
 
     void print_pythonhome()
     {
