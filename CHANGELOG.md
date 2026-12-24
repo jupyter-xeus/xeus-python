@@ -1,5 +1,23 @@
 # Changelog
 
+## 1.0.0 (2026-12-24)
+
+### Breaking changes
+
+- The debugger now relies on swatter instead of debugpy ([#726](https://github.com/jupyter-xeus/xeus-python/pull/726))
+- The wasm kernel now requires pyjs >= 7 ([#721](https://github.com/jupyter-xeus/xeus-python/pull/721))
+
+### Changes
+
+- Keep xpython kernel lifecycle messages off stdout ([#722](https://github.com/jupyter-xeus/xeus-python/pull/722))
+- pyjs >= 7, wasm tests with xeus-tester ([#721](https://github.com/jupyter-xeus/xeus-python/pull/721))
+- DOC: Update outdated JupyterLite documentation ([#728](https://github.com/jupyter-xeus/xeus-python/pull/728))
+- Add CHANGELOG.md backfilled from 0.15.12 to 0.19.2 ([#729](https://github.com/jupyter-xeus/xeus-python/pull/729))
+- Switched from debugpy to swatter and added the debugger to the wasm kernel ([#726](https://github.com/jupyter-xeus/xeus-python/pull/726))
+- Add WebGL support for the Wasm kernel ([#724](https://github.com/jupyter-xeus/xeus-python/pull/724))
+- raw: avoid IndexError on empty or comment-only cells ([#720](https://github.com/jupyter-xeus/xeus-python/pull/720))
+- debugger: use ast.literal_eval in richInspectVariables ([#719](https://github.com/jupyter-xeus/xeus-python/pull/719))
+
 ## 0.19.2 (2026-11-24)
 
 - Removed loop on tests ([#717](https://github.com/jupyter-xeus/xeus-python/pull/717))

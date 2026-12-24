@@ -159,6 +159,7 @@ Long story short:
  - [pybind11_json](https://github.com/pybind/pybind11_json)
  - [nlohmann_json](https://github.com/nlohmann/json)
  - [xeus-python-shell](https://github.com/jupyter-xeus/xeus-python-shell)
+ - [swatter](https://github.com/notebook-link/swatter)
 
 ## Contributing
 

@@ -12,9 +12,9 @@
 #define XPYT_CONFIG_HPP
 
 // Project version
-#define XPYT_VERSION_MAJOR 0
-#define XPYT_VERSION_MINOR 19
-#define XPYT_VERSION_PATCH 2
+#define XPYT_VERSION_MAJOR 1
+#define XPYT_VERSION_MINOR 0
+#define XPYT_VERSION_PATCH 0
 
 // Composing the version string from major, minor and patch
 #define XPYT_CONCATENATE(A, B) XPYT_CONCATENATE_IMPL(A, B)
