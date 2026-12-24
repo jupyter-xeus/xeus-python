@@ -17,3 +17,6 @@ dependencies:
   - xeus-python-shell>=0.9.0
   # Test dependencies (test/wasm)
   - pytest
+  # Used by notebooks/xeus-python.ipynb
+  - matplotlib
+  - ipympl

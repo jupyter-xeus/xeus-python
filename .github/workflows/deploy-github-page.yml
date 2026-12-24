@@ -97,13 +97,15 @@ jobs:
       # TEMPORARY: xeus-tester takes the kernel from a package; testing the
       # kernel installed in the prefix needs xeus-runner/xeus-runner#70 and the
       # matching xeus-tester (branch xeus-tester-prefix), both not released yet.
-      # Remove this step once they are.
+      # The branch of xeus-runner also loads the shared libraries after the
+      # interpreter is started, otherwise matplotlib crashes the main thread tests.
+      # Remove this step once all of them are released.
       - name: Patch xeus-tester
         shell: bash -l {0}
         run: |
           set -eux
-          git clone --depth 1 -b kernel-from-prefix \
-            https://github.com/DerThorsten/xeus-runner $RUNNER_TEMP/xeus-runner
+          git clone --depth 1 -b load-shared-libs \
+            https://github.com/JohanMabille/xeus-runner $RUNNER_TEMP/xeus-runner
           (cd $RUNNER_TEMP/xeus-runner && npm install && npm run build)
           SHARE=$CONDA_PREFIX/share/xeus-tester
           rm -rf $SHARE/dist_node $SHARE/dist_web
